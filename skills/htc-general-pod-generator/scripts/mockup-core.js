@@ -30,6 +30,13 @@ var MockupCore = (function () {
     function saveImage(doc,p,format){if(format==='png'){doc.saveAs(fresh(p),new PNGSaveOptions(),true,Extension.LOWERCASE);}else if(format==='jpg'){var temp=doc.duplicate('MOCKUP_JPEG_EXPORT',false);try{temp.flatten();if(temp.mode!==DocumentMode.RGB)temp.changeMode(ChangeMode.RGB);temp.bitsPerChannel=BitsPerChannelType.EIGHT;var o=new JPEGSaveOptions();o.quality=12;o.embedColorProfile=true;temp.saveAs(fresh(p),o,true,Extension.LOWERCASE);}finally{temp.close(SaveOptions.DONOTSAVECHANGES);}}else throw Error('Unsupported format');}
     function groups(doc){var a=[];for(var i=0;i<doc.layerSets.length;i++)if(/^\d+$/.test(doc.layerSets[i].name))a.push(doc.layerSets[i]);a.sort(function(x,y){return Number(x.name)-Number(y.name);});return a;}
     function only(gs,n){for(var i=0;i<gs.length;i++)gs[i].visible=gs[i].name===String(n);}
+    function hidePrintAreaOverlays(container) {
+        for (var i = 0; i < container.layers.length; i++) {
+            var layer = container.layers[i];
+            if (/^审核印区(?:_|$)/.test(layer.name)) layer.visible = false;
+            else if (layer.typename === 'LayerSet') hidePrintAreaOverlays(layer);
+        }
+    }
     function mother(doc,name){var a=[];for(var i=0;i<doc.artLayers.length;i++)if(doc.artLayers[i].name===name)a.push(doc.artLayers[i]);if(a.length!==1||a[0].kind!==LayerKind.SMARTOBJECT)throw Error('Exactly one root smart-object mother required: '+name);return a[0];}
     function inspect(doc,name){
         var m=mother(doc,name),mid=id(m),gs=groups(doc),seen={},instances=[];
@@ -61,5 +68,5 @@ var MockupCore = (function () {
         }finally{if(src)src.close(SaveOptions.DONOTSAVECHANGES);if(merged)merged.close(SaveOptions.DONOTSAVECHANGES);if(dest)dest.close(SaveOptions.DONOTSAVECHANGES);}
     }
     function run(fn){var units=app.preferences.rulerUnits,dialogs=app.displayDialogs,active=app.documents.length?app.activeDocument:null;app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;try{return json(fn());}finally{app.preferences.rulerUnits=units;app.displayDialogs=dialogs;if(active){try{app.activeDocument=active;}catch(e){}}}}
-    return {json:json,file:file,fresh:fresh,mkdir:mkdir,write:write,event:event,openCopy:openCopy,placed:placed,bounds:bounds,id:id,sourceSize:sourceSize,sourcePpi:sourcePpi,quad:quad,mask:mask,savePSD:savePSD,saveImage:saveImage,groups:groups,only:only,mother:mother,inspect:inspect,normalize:normalize,run:run};
+    return {json:json,file:file,fresh:fresh,mkdir:mkdir,write:write,event:event,openCopy:openCopy,placed:placed,bounds:bounds,id:id,sourceSize:sourceSize,sourcePpi:sourcePpi,quad:quad,mask:mask,savePSD:savePSD,saveImage:saveImage,groups:groups,only:only,hidePrintAreaOverlays:hidePrintAreaOverlays,mother:mother,inspect:inspect,normalize:normalize,run:run};
 })();

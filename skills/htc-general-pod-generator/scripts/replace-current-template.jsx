@@ -23,6 +23,7 @@ function canvasReplaceCurrent(job){
         app.activeDocument=doc;var mother=C.mother(doc,'母稿');doc.activeLayer=mother;
         var d=new ActionDescriptor();d.putPath(charIDToTypeID('null'),C.file(output+'/normalized.png'));executeAction(stringIDToTypeID('placedLayerReplaceContents'),d,DialogModes.NO);mother.visible=false;
         var after=C.inspect(doc,'母稿');if(after.instance_count!==check.instance_count)throw Error('换图后共享实例数量异常');
+        C.hidePrintAreaOverlays(doc);
         var files=[];if(job.scenes){var gs=C.groups(doc);for(var i=0;i<job.scenes.length;i++){var n=String(job.scenes[i]),exists=false;for(var z=0;z<check.scene_ids.length;z++)if(check.scene_ids[z]===n)exists=true;if(!exists)throw Error('场景编号不在此模板中');C.only(gs,n);var path=output+'/'+n+'.png';C.saveImage(doc,path,'png');files.push(path);}}
         var result={status:'replaced_in_copy',layout:layout,inspection:after,outputs:files};C.write(output+'/replacement-report.json',result);
         if(!job.closeAfter){keep=true;_canvasPreview=doc;}

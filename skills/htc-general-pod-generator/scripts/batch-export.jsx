@@ -37,6 +37,7 @@ MockupCore.run(function(){
     if(j.expected_instances_by_scene)for(var s in j.expected_instances_by_scene)if(j.expected_instances_by_scene.hasOwnProperty(s)&&before.instances_by_scene[s]!==j.expected_instances_by_scene[s])throw Error('Scene '+s+' print instance count mismatch');
     var mother=C.mother(doc,j.mother||'母稿');doc.activeLayer=mother;var d=new ActionDescriptor();d.putPath(charIDToTypeID('null'),C.file(normalized));executeAction(stringIDToTypeID('placedLayerReplaceContents'),d,DialogModes.NO);mother.visible=false;
     var after=C.inspect(doc,j.mother||'母稿');if(after.instance_count!==before.instance_count)throw Error('Shared instances changed after replacement');
+    C.hidePrintAreaOverlays(doc);
     var requested=j.scenes||expected,gs=C.groups(doc);
     for(var n=0;n<requested.length;n++){if(cancelledNow()){cancelled=true;break;}var s=String(requested[n]);C.only(gs,s);var out=dir+'/'+s+'.'+format;C.saveImage(doc,out,format);outputs.push(out);completed++;emit('image_exported',{template:j.id,artwork:input.id,scene:s,path:out});}
     C.write(internalDir+'/layout.json',adapted);results.push({template:j.id,artwork:input.id,name:input.name||artFolder,status:cancelled?'cancelled':'complete',expected_scene_ids:expected,requested_scene_ids:requested,outputs:outputs,layout:adapted,inspection:after});if(cancelled)break;
