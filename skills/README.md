@@ -59,3 +59,7 @@ python -X utf8 scripts/validate_project.py assets/project-example.json --stage p
 [中文输入模板](../docs/HTC上架工作流_中文输入模板.txt)。默认不要求配置表、不生成 ZIP；不包含真实商品素材、上架资料、账号凭据或本机缓存。词库来源和适配范围见该技能的 `references/dictionary-source.md` 与 `references/screening.md`。
 
 安装完整目录 `skills/htc-listing-workflow`；标准库扫描器可直接运行，上架表读取检查需要 openpyxl。进入该技能目录后可运行 `python -X utf8 -m unittest discover -s tests -v`（47项）。原有技能保持独立。
+
+## HTC 每日订单分拣
+
+[Seller Flex C 组履约](seller-flex-c-group-fulfillment/SKILL.md)（`$seller-flex-c-group-fulfillment`）。接收 ERP 导出的 C 组工作包，生成各工厂备货单、官方标签、Pack 清单、印花及烫画整版，并按已配置的位置交接文件夹。安装完整目录 `skills/seller-flex-c-group-fulfillment`，本机设置见该技能的[操作说明](seller-flex-c-group-fulfillment/references/workflow.md)。
