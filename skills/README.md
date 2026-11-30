@@ -1,5 +1,15 @@
 # Listing Skills
 
+## HTC 套图与上架总调度
+
+[htc-pod-production](htc-pod-production/SKILL.md) 从商品目录调度轮播、PSD、套图和上架，包含双对话配对、交接去重和 Photoshop 互斥规则。配套使用 [HTC 通用 POD](htc-general-pod-generator/SKILL.md) 和 [HTC 上架工作流](htc-listing-workflow/SKILL.md)。
+
+```text
+使用 $skill-installer 从 GitHub 仓库 AmadeusDrift/htc-skill 的 main 分支安装 skills/htc-pod-production、skills/htc-general-pod-generator 和 skills/htc-listing-workflow。安装前检查同名本机 Skill，已有版本先备份并保留本地改动，只同步必要的更新。
+```
+
+调用 `$htc-pod-production` 时提供商品目录和本批首 SKU。目录可包含产品资料、已填上架样板及分组印花。上架工作流可在标题定稿前盘点、识图和分配 SKU，有资料不足时只挂起受影响的阶段。正式套图使用已在 Codex 注册的本机套图工作台 MCP，工作台 1.1.0 或兼容后续版本分别安装。
+
 新增独立入口：[htc-brass-figurine-images](htc-brass-figurine-images/SKILL.md)（黄铜雕像生图），按实际雕像款式制作七张轮播图，交付仅含图片。
 
 新增独立通用入口：[htc-general-pod-generator](htc-general-pod-generator/SKILL.md)（HTC 通用 POD 生成）。按产品形态和用户范围自由规划图文，内置共享 PSD 联动与批量换图工具；与下方四个产品专用 skill 分别安装。
