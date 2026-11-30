@@ -24,13 +24,17 @@ def next_skus(start, count):
     return [prefix + str(int(number) + i).zfill(len(number)) for i in range(count)]
 
 
-def validate_request(data, check_paths=False):
+def validate_request(data, check_paths=False, *, stage='complete'):
     """Syntax/path gate only; semantic grouping and business-required fields need model review."""
+    if stage not in ('sku', 'complete'):
+        raise ValueError('stage must be sku or complete')
+    complete = stage == 'complete'
     errors, missing = [], []
     if not isinstance(data, dict):
         return {'valid': False, 'syntaxOnly': True, 'errors': ['request must be a JSON object'], 'missing': ['structured_request']}
-    required = ('schema_version', 'mode', 'source_dir', 'start_sku', 'listing_workbook',
-                'cloud_links_workbook', 'title_template', 'output_dir')
+    required = ('schema_version', 'mode', 'source_dir', 'start_sku')
+    if complete:
+        required += ('listing_workbook', 'cloud_links_workbook', 'title_template', 'output_dir')
     missing = [key for key in required if key not in data]
     for key in required:
         if _placeholder(data.get(key)):
@@ -39,40 +43,15 @@ def validate_request(data, check_paths=False):
         errors.append('schema_version must be htc-listing-v1')
     if data.get('mode') not in ('single', 'parent-child'):
         errors.append('mode must be single or parent-child')
-    for key in ('source_dir', 'output_dir'):
+    for key in (('source_dir', 'output_dir') if complete else ('source_dir',)):
         if not isinstance(data.get(key), str) or not data[key].strip():
             errors.append(f'{key} must be nonempty')
     try:
         next_skus(data.get('start_sku'), 1)
     except ValueError as exc:
         errors.append(str(exc))
-    title = data.get('title_template')
-    if not isinstance(title, str) or '{关键词}' not in title:
-        errors.append('title_template must contain {关键词}')
-    for key, default in (('title_limit', 100), ('keyword_limit', 15)):
-        value = data.get(key, default)
-        if type(value) is not int or value <= 0:
-            errors.append(f'{key} must be a positive integer')
-    # No normalization is applied to keyword strings: spaces are retained.
-    if data.get('keyword_spaces', 'preserve') != 'preserve':
-        errors.append('keyword_spaces must be preserve')
-    for key in ('listing_workbook', 'cloud_links_workbook'):
-        value = data.get(key)
-        if value is not None and (not isinstance(value, str) or not value.strip()):
-            errors.append(f'{key} must be a path or explicit null')
-    if not isinstance(data.get('product_info', {}), dict):
-        errors.append('product_info must be an object')
-    rows = data.get('template_rows')
-    if isinstance(rows, dict):
-        first, last = rows.get('first_row'), rows.get('last_row')
-        if (not isinstance(rows.get('sheet'), str) or not rows['sheet'].strip()
-                or _placeholder(rows['sheet']) or type(first) is not int or type(last) is not int
-                or first < 1 or last < first):
-            errors.append('template_rows requires sheet and an ordered positive first_row/last_row interval')
-    elif rows is not None and (not isinstance(rows, list) or any(type(x) is not int or x < 1 for x in rows)):
-        errors.append('template_rows must be null, a sheet/first_row/last_row object, or positive row numbers')
-    if type(data.get('zip', False)) is not bool:
-        errors.append('zip must be boolean')
+    if complete:
+        errors.extend(_listing_options(data))
     grouping = data.get('grouping')
     if data.get('mode') == 'single' and grouping is not None:
         errors.append('single mode requires null or absent grouping')
@@ -111,12 +90,13 @@ def validate_request(data, check_paths=False):
                     errors.append('parent and child files must all be distinct')
     if check_paths:
         source = data.get('source_dir')
-        for key in ('source_dir', 'listing_workbook', 'cloud_links_workbook'):
+        paths = ('source_dir', 'listing_workbook', 'cloud_links_workbook') if complete else ('source_dir',)
+        for key in paths:
             value = data.get(key)
             if isinstance(value, str) and not Path(value).is_absolute():
                 errors.append(f'{key} must be an absolute path')
         output = data.get('output_dir')
-        if isinstance(output, str) and output != '同级新目录':
+        if complete and isinstance(output, str) and output != '同级新目录':
             if not Path(output).is_absolute():
                 errors.append('output_dir must be an absolute path or 同级新目录')
             if isinstance(source, str) and Path(output).resolve() == Path(source).resolve():
@@ -125,7 +105,7 @@ def validate_request(data, check_paths=False):
                 errors.append('output_dir already exists; choose a new version directory')
         if isinstance(source, str) and not Path(source).is_dir():
             errors.append('source_dir does not exist or is not a directory')
-        for key in ('listing_workbook', 'cloud_links_workbook'):
+        for key in paths[1:]:
             value = data.get(key)
             if isinstance(value, str) and not Path(value).is_file():
                 errors.append(f'{key} does not exist or is not a file')
@@ -152,13 +132,45 @@ def validate_request(data, check_paths=False):
     return {'valid': not errors and not missing, 'syntaxOnly': True, 'errors': errors, 'missing': missing}
 
 
+def _listing_options(data):
+    errors = []
+    title = data.get('title_template')
+    if not isinstance(title, str) or '{关键词}' not in title:
+        errors.append('title_template must contain {关键词}')
+    for key, default in (('title_limit', 100), ('keyword_limit', 15)):
+        value = data.get(key, default)
+        if type(value) is not int or value <= 0:
+            errors.append(f'{key} must be a positive integer')
+    if data.get('keyword_spaces', 'preserve') != 'preserve':
+        errors.append('keyword_spaces must be preserve')
+    for key in ('listing_workbook', 'cloud_links_workbook'):
+        value = data.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            errors.append(f'{key} must be a path or explicit null')
+    if not isinstance(data.get('product_info', {}), dict):
+        errors.append('product_info must be an object')
+    rows = data.get('template_rows')
+    if isinstance(rows, dict):
+        first, last = rows.get('first_row'), rows.get('last_row')
+        if (not isinstance(rows.get('sheet'), str) or not rows['sheet'].strip()
+                or _placeholder(rows['sheet']) or type(first) is not int or type(last) is not int
+                or first < 1 or last < first):
+            errors.append('template_rows requires sheet and an ordered positive first_row/last_row interval')
+    elif rows is not None and (not isinstance(rows, list) or any(type(x) is not int or x < 1 for x in rows)):
+        errors.append('template_rows must be null, a sheet/first_row/last_row object, or positive row numbers')
+    if type(data.get('zip', False)) is not bool:
+        errors.append('zip must be boolean')
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--request', required=True, help='UTF-8 JSON request file')
     parser.add_argument('--check-paths', action='store_true')
+    parser.add_argument('--stage', choices=('sku', 'complete'), default='complete')
     args = parser.parse_args()
     try:
-        result = validate_request(json.loads(Path(args.request).read_text(encoding='utf-8-sig')), args.check_paths)
+        result = validate_request(json.loads(Path(args.request).read_text(encoding='utf-8-sig')), args.check_paths, stage=args.stage)
     except (OSError, ValueError) as exc:
         result = {'valid': False, 'syntaxOnly': True, 'errors': [str(exc)], 'missing': []}
     print(json.dumps(result, ensure_ascii=False, indent=2))
