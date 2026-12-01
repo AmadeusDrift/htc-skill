@@ -1,4 +1,4 @@
-"""Validate and exchange approved listing copy within one HTC product batch."""
+"""Validate and exchange finalized listing copy within one HTC product batch."""
 
 import argparse
 import hashlib
@@ -27,10 +27,11 @@ def validate(data, batch_id):
     version = data.get("version")
     if type(version) is not int or version < 1:
         raise ValueError("Version must be a positive integer")
-    required_text(data, "approval_reference")
+    source_key = "copy_reference" if "copy_reference" in data else "approval_reference"
+    required_text(data, source_key)
     groups = data.get("groups")
     if not isinstance(groups, list) or not groups:
-        raise ValueError("Supply at least one approved copy group")
+        raise ValueError("Supply at least one finalized copy group")
     ids = set()
     for group in groups:
         if not isinstance(group, dict):
@@ -117,7 +118,7 @@ def main():
         else:
             version = latest if args.version is None else args.version
             if version <= 0 or version != latest:
-                raise ValueError(f"Expected the latest approved copy version: v{latest}")
+                raise ValueError(f"Expected the latest finalized copy version: v{latest}")
             payload = outbox / f"listing-copy-v{version}.json"
 
         content = payload.read_bytes()
