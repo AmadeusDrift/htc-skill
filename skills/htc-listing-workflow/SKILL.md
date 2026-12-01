@@ -16,7 +16,7 @@ description: Use when preparing HTC/Amazon POD artwork batches, parent-child lis
 - **完成命名和文案**需要符合条件的标题模板。SKU 映射可先确定并复用。关键词文件名和最终标题在完整文案扫描及修订稳定后一起冻结。
 - **HTC 三项商品文案**按 `htc-general-pod-generator` 的 `references/listing-copy.md` 制作。上架沿用对应产品和规格的同版定稿，按印花填入标题的 `{关键词}`，复用五点描述及产品描述。扫描发现商品固定文案需调整时，回到通用 POD 文案流程修订和确认，之后再写入上架表。已确认的对应商品文案可直接继承。
 - **草稿和最终上架表**以有效样板为准。优先继承样板中的已确认数据，单独记录各字段的缺项或冲突。欠云图链接时可预填其余已确认内容，链接留空。商品事实、必填、关联或下拉尚待确认时保留草稿状态。
-- 商品目录和聊天入口只追问确实卡住当前阶段的信息。用户已用了中文表单时，按 [合并表单规则](references/structured-input.md) 保留原值、次序和附注。资料明确后直接执行。
+- 命名、SKU、预填、回填和校验自行推进。先从本批资料和可核实的同款记录补缺，证据不足时只挂起具体字段、SKU 或图位，继续其余任务，最终集中报告。使用中文表单时按[合并表单规则](references/structured-input.md)保留原值、次序和附注。
 
 编号阶段可用 `scripts/input_gate.py --request 内部批次.json --stage sku --check-paths` 检查内部 `htc-listing-v1` 输入。整批校验沿用 `--stage complete`，完整中文表单仍可用 `scripts/chinese_input.py --form 输入.txt --check-paths`。脚本检查格式和路径，父子体语义、真实样板、必填和下拉按本技能另验。
 
@@ -32,7 +32,7 @@ description: Use when preparing HTC/Amazon POD artwork batches, parent-child lis
 | 保存 | 同级新结果目录或指定输出目录；已有结果生成新版本，不覆盖 |
 | ZIP / 配置表 | 默认均不生成、不索要 |
 
-仅解析父 SKU 末尾连续数字，保留前缀和补零宽度。越过位数自然扩展，不回绕。没有数字尾号或把子 SKU 当起号等歧义须询问。发现已有 SKU 碰撞须让用户指定续号或修正模式，不自行跳号。
+仅解析父 SKU 末尾连续数字，保留前缀和补零宽度。越过位数自然扩展，不回绕。遇到数字尾号或父子起号歧义时先查本批工作簿和记录。仍无法确定或发现 SKU 碰撞时保留受影响的编号待处理，最终列明所需合法起号；禁止自行跳号。
 
 ## 执行
 
