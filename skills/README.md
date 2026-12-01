@@ -8,7 +8,7 @@
 使用 $skill-installer 从 GitHub 仓库 AmadeusDrift/htc-skill 的 main 分支安装 skills/htc-pod-production、skills/htc-general-pod-generator 和 skills/htc-listing-workflow。安装前检查同名本机 Skill，已有版本先备份并保留本地改动，只同步必要的更新。
 ```
 
-启动示例为「用 `$htc-pod-production` 处理这个商品目录，另开一个对话负责上架并自动交接」。首 SKU 已写在本批上架表时，Codex 直接读取。目录可包含产品资料、已填上架样板及分组印花。上架工作流可在标题定稿前盘点、识图和分配 SKU，有资料不足时只挂起受影响的阶段。正式套图使用已在 Codex 注册的本机套图工作台 MCP，工作台 1.1.0 或兼容后续版本分别安装。
+启动示例为「用 `$htc-pod-production` 处理这个商品目录，另开一个对话负责上架并自动交接」。首 SKU 已写在本批上架表时，Codex 直接读取。目录可包含产品资料、已填上架样板及分组印花。上架工作流可在标题定稿前盘点、识图和分配 SKU，有资料不足时只挂起受影响的阶段。正式套图使用已在 Codex 注册的本机套图工作台 MCP，工作台 1.1.0 或兼容后续版本分别安装。完整上架默认边套边传，工作台边保存 JPG 边上传云图。
 
 新增独立入口：[htc-brass-figurine-images](htc-brass-figurine-images/SKILL.md)（黄铜雕像生图），按实际雕像款式制作七张轮播图，交付仅含图片。
 
