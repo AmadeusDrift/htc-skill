@@ -1,7 +1,8 @@
 """Edit the original XLSX parts directly to retain WPS cell images and template layout."""
 
 from collections import defaultdict
-from copy import deepcopy
+from copy import copy, deepcopy
+from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 import posixpath
 import re
@@ -9,7 +10,7 @@ from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree as xml
-from special_products import is_triptych_3040, panel_orders, shishi_reference_prices
+from special_products import is_triptych_3040, panel_orders, panel_skus, shishi_reference_prices
 
 S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -23,6 +24,15 @@ IMAGE_PART = "xl/cellimages.xml"
 IMAGE_RELS = "xl/_rels/cellimages.xml.rels"
 IMAGE_CONTENT_TYPE = "application/vnd.wps-officedocument.cellimage+xml"
 IMAGE_REL_TYPE = "http://www.wps.cn/officeDocument/2020/cellImage"
+
+PREVIEW_MAX_EDGE = 420
+
+
+def workbook_preview(source):
+    from PIL import Image
+    preview = source.convert("RGBA")
+    preview.thumbnail((PREVIEW_MAX_EDGE, PREVIEW_MAX_EDGE), Image.Resampling.LANCZOS)
+    return preview
 
 
 def q(namespace, name):
@@ -48,7 +58,7 @@ def relationships_path(part):
     return f"{parent}/_rels/{name}.rels"
 
 
-def set_value(cell, value, formula=False):
+def set_value(cell, value, formula=False, *, cached=None):
     for child in list(cell):
         if child.tag in {q(S, "v"), q(S, "is"), q(S, "f")}:
             cell.remove(child)
@@ -57,8 +67,11 @@ def set_value(cell, value, formula=False):
     if formula:
         add(cell, S, "f").text = value
         if value.startswith("_xlfn.DISPIMG"):
-            cell.set("t", "str")
-            add(cell, S, "v").text = "=" + value.replace("_xlfn.", "")
+            cached = "=" + value.replace("_xlfn.", "")
+        if cached is not None:
+            if isinstance(cached, str):
+                cell.set("t", "str")
+            add(cell, S, "v").text = str(cached)
     elif value is None or value == "":
         return
     elif isinstance(value, (float, int)):
@@ -135,6 +148,35 @@ class Book:
     def set_sheet(self, path, sheet):
         self.parts[path] = render(sheet)
 
+    def wrap_cells(self, cells):
+        path = "xl/styles.xml"
+        styles = self.part(path)
+        formats = styles.find(q(S, "cellXfs"))
+        wrapped = {}
+        for cell in cells:
+            index = int(cell.get("s", "0"))
+            if index not in wrapped:
+                original = formats[index]
+                alignment = original.find(q(S, "alignment"))
+                if (alignment is not None and alignment.get("wrapText") in ("1", "true")
+                        and alignment.get("shrinkToFit") not in ("1", "true")
+                        and original.get("applyAlignment") not in ("0", "false")):
+                    wrapped[index] = index
+                else:
+                    style = deepcopy(original)
+                    alignment = style.find(q(S, "alignment"))
+                    if alignment is None:
+                        alignment = xml.Element(q(S, "alignment"))
+                        style.insert(0, alignment)
+                    alignment.set("wrapText", "1")
+                    alignment.attrib.pop("shrinkToFit", None)
+                    style.set("applyAlignment", "1")
+                    wrapped[index] = len(formats)
+                    formats.append(style)
+            cell.set("s", str(wrapped[index]))
+        formats.set("count", str(len(formats)))
+        self.parts[path] = render(styles)
+
     def set_image(self, cell, image, width_px=170):
         if image is None:
             set_value(cell, None)
@@ -144,9 +186,10 @@ class Book:
         relation_id = f"rId_{uuid4().hex}"
         media = f"media/fulfillment_{uuid4().hex}.png"
         with Image.open(image) as source:
-            width, height = source.size
+            preview = workbook_preview(source)
+            width, height = preview.size
             stream = BytesIO()
-            source.convert("RGBA").save(stream, format="PNG")
+            preview.save(stream, format="PNG", optimize=True)
             self.parts[f"xl/{media}"] = stream.getvalue()
         self.image_ids.add(image_id)
         add(self.image_rels, PR, "Relationship", {"Id": relation_id, "Type": f"{R}/image", "Target": media})
@@ -275,53 +318,239 @@ class Book:
             self.parts.pop(path, None)
 
 
+def group_key(line, price_sensitive=True, *, sku=None):
+    return (line.sku if sku is None else sku, line.fnsku, line.price if price_sensitive else None)
+
+
 def group_lines(lines, price_sensitive=True):
     groups = {}
     for line in lines:
-        key = (line.sku, line.fnsku, line.price if price_sensitive else None)
-        if key not in groups:
-            groups[key] = [line, 0]
-        groups[key][1] += line.units
+        key = group_key(line, price_sensitive)
+        detail, units = groups.get(key, (line, 0))
+        if (detail.product_image is None and line.product_image is not None
+            or detail.work_image is None and line.work_image is not None):
+            detail = copy(detail)
+            detail.product_image = detail.product_image or line.product_image
+            detail.work_image = detail.work_image or line.work_image
+        groups[key] = (detail, units + line.units)
     return list(groups.values())
+
+
+MISSING_PRICE = "待补单价"
+
+
+def set_amount_total(cell, amounts_range, amounts):
+    cached = MISSING_PRICE if MISSING_PRICE in amounts else sum(amounts)
+    condition = f'COUNTIF({amounts_range},"{MISSING_PRICE}")>0'
+    formula = f'IF({condition},"{MISSING_PRICE}",SUM({amounts_range}))'
+    set_value(cell, formula, formula=True, cached=cached)
+
+
+def detail_capacity(sheet, sku_column, minimum):
+    return max(
+        (row_num(row) for row in sheet.find(q(S, "sheetData"))
+         if row_num(row) > minimum
+         and any(cell.get("r") == f"{sku_column}{row_num(row)}"
+                 and (cell.find(q(S, "v")) is not None or cell.find(q(S, "is")) is not None)
+                 for cell in row.findall(q(S, "c")))),
+        default=minimum,
+    )
+
+
+GAOLU_SUMMARY_NAMES = {
+    "HUCFXJP-JIT-RG": "方形军牌（玫瑰金）",
+    "HUCFXJP-JIT-GD": "方形军牌（金色）",
+    "HUCNVTX-BIACK": "女士T恤（黑色）",
+    "HUCWKH": "伪框画",
+}
+
+
+def update_factory_footer(book, path, sheet, detail_end, factory):
+    data = sheet.find(q(S, "sheetData"))
+    rows = {row_num(row): row for row in data.findall(q(S, "row"))}
+    strings = []
+    if "xl/sharedStrings.xml" in book.parts:
+        strings = ["".join(item.itertext()) for item in book.part("xl/sharedStrings.xml")]
+
+    def value(row, column):
+        cell = row.find(f"{q(S, 'c')}[@r='{column}{row_num(row)}']")
+        if cell is None:
+            return None
+        raw = cell.findtext(q(S, "v"))
+        if cell.get("t") == "s" and raw is not None:
+            return strings[int(raw)]
+        if cell.get("t") == "inlineStr":
+            return "".join(cell.find(q(S, "is")).itertext())
+        return raw if raw is not None else cell.findtext(q(S, "f"))
+
+    header = next((n for n, row in rows.items() if n > detail_end and
+                   tuple(value(row, c) for c in "BC") == ("产品名称", "总数量/片")), None)
+    if header is None:
+        return
+    total = next((n for n, row in rows.items() if n > header and value(row, "B") == "合计总数量"), None)
+    if total is None:
+        return
+    boards = {}
+    for n in range(header + 1, total):
+        if n in rows:
+            label, code = value(rows[n], "B"), value(rows[n], "D")
+            if label and code:
+                boards[code.replace(".", "").upper()] = (label, code)
+    if factory == "高璐工厂":
+        boards.setdefault("HUCTX", ("T恤", "HUCTX"))
+        for prefix, label in GAOLU_SUMMARY_NAMES.items():
+            boards.setdefault(prefix, (label, None))
+
+    by_board = defaultdict(dict)
+    uncoded = {}
+    prefixes = sorted(boards, key=len, reverse=True)
+    for n, row in rows.items():
+        if not 5 <= n <= detail_end:
+            continue
+        sku, quantity = value(row, "G"), value(row, "I")
+        if not sku or not quantity:
+            continue
+        name = value(row, "B") or ""
+        normalized = sku.replace(".", "").upper()
+        prefix = next((prefix for prefix in prefixes if normalized.startswith(prefix + "-")), None)
+        if prefix:
+            members = by_board[prefix]
+            item = sku, None
+        else:
+            label = name or sku
+            if factory == "高璐工厂" and not re.search(r"[\u3400-\u9fff]", label):
+                label = f"品名待核对（{sku}）"
+            members = uncoded.setdefault(label, {})
+            item = sku, name
+        members[item] = members.get(item, 0) + int(quantity)
+
+    groups = [(label, code, by_board[prefix]) for prefix, (label, code) in boards.items()
+              if by_board[prefix]] + [(label, None, members) for label, members in uncoded.items()]
+
+    old_total = total
+    total = header + len(groups) + 1
+    category_style = {col: get_cell(rows.get(header + 1, rows[old_total]), col).get("s") for col in "BCD"}
+    total_style = {col: get_cell(rows[old_total], col).get("s") for col in "BCD"}
+    if any(n in rows and any(value(rows[n], col) is not None for col in "BCD") for n in range(old_total + 1, total + 1)):
+        rows, _ = book.expand_rows(path, sheet, header, old_total, total - header + 1)
+    for n in range(header + 1, max(old_total, total) + 1):
+        if n not in rows:
+            node = xml.Element(q(S, "row"), r=str(n))
+            follower = next((row for row in data if row_num(row) > n), None)
+            if follower is None:
+                data.append(node)
+            else:
+                follower.addprevious(node)
+            rows[n] = node
+        style = total_style if n == total else category_style
+        for col in "BCD":
+            cell = get_cell(rows[n], col)
+            if style[col] is None:
+                cell.attrib.pop("s", None)
+            else:
+                cell.set("s", style[col])
+            set_value(cell, None)
+
+    names, quantities = f"$B$5:$B${detail_end}", f"$I$5:$I${detail_end}"
+    skus = f"$G$5:$G${detail_end}"
+
+    def criterion(value):
+        return value.replace("~", "~~").replace("*", "~*").replace("?", "~?").replace('"', '""')
+
+    for n, (label, code, members) in enumerate(groups, header + 1):
+        terms = []
+        for sku, name in members:
+            filter_sku = f'{skus},"={criterion(sku)}"'
+            if name is None:
+                terms.append(f'SUMIF({filter_sku},{quantities})')
+            else:
+                terms.append(f'SUMIFS({quantities},{filter_sku},{names},"={criterion(name)}")')
+        row = rows[n]
+        set_value(get_cell(row, "B"), label)
+        set_value(get_cell(row, "D"), code)
+        cell = get_cell(row, "C")
+        set_value(cell, "+".join(terms), formula=True, cached=sum(members.values()))
+    set_value(get_cell(rows[total], "B"), "合计总数量")
+    cell = get_cell(rows[total], "C")
+    formula = f"SUM(C{header + 1}:C{total - 1})" if groups else "0"
+    set_value(cell, formula, formula=True, cached=sum(sum(members.values()) for _, _, members in groups))
+
+    dimension = sheet.find(q(S, "dimension"))
+    if dimension is not None:
+        dimension.set("ref", re.sub(r"\d+$", lambda m: str(max(total, int(m[0]))), dimension.get("ref")))
+    index = next(i for i, info in enumerate(book.sheets) if info.get("name") == "订单明细")
+    for area in book.book.iter(q(S, "definedName")):
+        if area.get("name") == "_xlnm.Print_Area" and area.get("localSheetId") == str(index) and area.text and "," not in area.text:
+            area.text = re.sub(r"\d+$", lambda m: str(max(total, int(m[0]))), area.text)
 
 
 def ordinary_order(book, factory, date, lines):
     path, sheet = book.sheet("订单明细")
-    capacity = 14 if factory == "高璐工厂" else 10
-    for row in sheet.find(q(S, "sheetData")):
-        number = row_num(row)
-        if number > capacity:
-            sku_cell = row.find(f"{q(S, 'c')}[@r='G{number}']")
-            if sku_cell is not None and (sku_cell.find(q(S, "v")) is not None or sku_cell.find(q(S, "is")) is not None):
-                capacity = number
+    capacity = detail_capacity(sheet, "G", 14 if factory == "高璐工厂" else 10)
     production = []
     for line in lines:
         panels = list(panel_orders(line)) if is_triptych_3040(line) else []
         production.extend(panels or [line])
     groups = group_lines(production)
+    if factory == "高璐工厂":
+        groups.sort(key=lambda item: item[0].fnsku)
     rows, end = book.expand_rows(path, sheet, 5, capacity, len(groups))
-    title = f"{factory} {date} 共{sum(line.units for line in production)}件-备货单"
+    procurement = defaultdict(int)
+    for line in production:
+        units = getattr(line, "procurement_units", None) if factory == "高璐工厂" else None
+        procurement[group_key(line)] += units if units is not None else line.units
+    production_units = sum(procurement.values())
+    if factory == "高璐工厂" and any(procurement[group_key(line)] != units for line, units in groups):
+        set_value(get_cell(rows[4], "O"), "ERP 贴标件数")
+        dimension = sheet.find(q(S, "dimension"))
+        if dimension is not None:
+            dimension.set("ref", re.sub(r":[A-N](\d+)$", r":O\1", dimension.get("ref")))
+    ordered_units = sum(line.units for line in lines)
+    quantity_title = "印制" if factory == "高璐工厂" and production_units != ordered_units else "共"
+    title = f"{factory} {date} {quantity_title}{production_units}件-JIT备货单"
     set_value(get_cell(rows[1], "A"), title)
-    set_value(get_cell(rows[3], "I"), f"SUM(I5:I{end})", formula=True)
-    set_value(get_cell(rows[3], "L"), f"SUM(L5:L{end})", formula=True)
+    if factory == "高璐工厂" and production_units != ordered_units:
+        set_value(get_cell(rows[3], "B"), "ERP 贴标件数")
+        set_value(get_cell(rows[3], "C"), ordered_units)
+    else:
+        caption = get_cell(rows[3], "B")
+        shared = caption.findtext(q(S, "v"))
+        caption_text = "".join(caption.itertext())
+        if caption.get("t") == "s" and shared is not None:
+            caption_text = "".join(book.part("xl/sharedStrings.xml")[int(shared)].itertext())
+        if caption_text == "ERP 贴标件数":
+            set_value(caption, None)
+            set_value(get_cell(rows[3], "C"), None)
+    detail_end = max(5, 4 + len(groups))
+    set_value(get_cell(rows[3], "I"), f"SUM(I5:I{detail_end})", formula=True, cached=production_units)
     for number in range(5, end + 1):
         row = rows[number]
         for cell in row.findall(q(S, "c")):
             set_value(cell, None)
-    for number, (line, units) in enumerate(groups, 5):
+    amounts = []
+    for number, (line, label_units) in enumerate(groups, 5):
         row = rows[number]
+        units = procurement[group_key(line)]
+        if factory == "高璐工厂" and units != label_units:
+            set_value(get_cell(row, "O"), label_units)
         for column, value in {
             "A": number - 4, "B": line.product_name, "C": line.spec, "D": line.material,
             "G": line.sku, "H": line.fnsku, "I": units, "J": line.price,
             "K": line.packaging, "M": line.accessories, "N": line.note,
         }.items():
             set_value(get_cell(row, column), value)
-        set_value(get_cell(row, "L"), f'IF(J{number}="","",I{number}*J{number})', formula=True)
+        amount = MISSING_PRICE if line.price is None else units * Decimal(str(line.price))
+        amounts.append(amount)
+        formula = f'IF(ISNUMBER(J{number}),I{number}*J{number},"{MISSING_PRICE}")'
+        set_value(get_cell(row, "L"), formula, formula=True, cached=amount)
         book.set_image(get_cell(row, "E"), line.product_image)
         book.set_image(get_cell(row, "F"), line.work_image)
+    set_amount_total(get_cell(rows[3], "L"), f"L5:L{detail_end}", amounts)
+    update_factory_footer(book, path, sheet, detail_end, factory)
     book.set_sheet(path, sheet)
     if any(info.get("name") == "原始订单" for info in book.sheets):
         raw_order(book, lines)
+    return groups
 
 
 def raw_order(book, lines):
@@ -343,8 +572,8 @@ def raw_order(book, lines):
 def shishi_order(book, date, lines):
     path, sheet = book.sheet("画芯订单")
     groups = group_lines(lines)
-    rows, end = book.expand_rows(path, sheet, 10, 130, len(groups))
-    set_value(get_cell(rows[1], "A"), f"{date[2:].replace('-', '')} 共{sum(line.units for line in lines)}件-石狮帆布画芯货单")
+    rows, end = book.expand_rows(path, sheet, 10, detail_capacity(sheet, "C", 130), len(groups))
+    detail_end = max(10, 9 + len(groups))
     for number in range(10, end + 1):
         for cell in rows[number].findall(q(S, "c")):
             set_value(cell, None)
@@ -354,58 +583,96 @@ def shishi_order(book, date, lines):
         lane = line.quantity_column or "J"
         if lane not in "EFGHIJ" or len(lane) != 1:
             raise ValueError(f"石狮备货单无此数量栏：{lane}")
-        prices[lane].append((number, line.price))
+        prices[lane].append((number, line.price, units))
         for col, value in {"A": number - 9, "C": line.sku, "D": line.fnsku, lane: units}.items():
             set_value(get_cell(row, col), value)
-        book.set_image(get_cell(row, "B"), line.work_image or line.product_image)
+        book.set_image(get_cell(row, "B"), line.work_image)
+    if groups:
+        book.wrap_cells(get_cell(rows[number], "C") for number in range(10, 10 + len(groups)))
     reference_prices = shishi_reference_prices()
-    needs_price = False
+    amounts = []
+    sheets = 0
     for col in "EFGHIJ":
         lane_rows = prices[col]
-        if not lane_rows:
-            continue
-        set_value(get_cell(rows[9], col), f"SUM({col}10:{col}{end})", formula=True)
-        set_value(get_cell(rows[6], col), f"{col}7*{col}9", formula=True)
-        distinct = {price for _, price in lane_rows}
+        units = sum(units for _, _, units in lane_rows)
+        set_value(get_cell(rows[9], col), f"SUM({col}10:{col}{detail_end})", formula=True, cached=units)
+        multiplier = get_cell(rows[7], col)
+        multiplier_value = multiplier.findtext(q(S, "v")) if multiplier.get("t") in (None, "n") else None
+        if not multiplier_value:
+            multiplier_value = 4 if col == "I" else 1
+            set_value(multiplier, multiplier_value)
+        lane_sheets = Decimal(str(multiplier_value)) * units
+        sheets += lane_sheets
+        set_value(get_cell(rows[6], col), f"{col}7*{col}9", formula=True, cached=lane_sheets)
+        distinct = {price for _, price, _ in lane_rows}
         price_cell = get_cell(rows[4], col)
         existing = price_cell.findtext(q(S, "v")) if price_cell.get("t") in (None, "n") else None
         fallback = float(existing) if existing else reference_prices.get(col)
-        if len(distinct) == 1:
+        if not lane_rows:
+            formula = f'IF({col}9=0,0,IF(ISNUMBER({col}4),{col}4*{col}9,"{MISSING_PRICE}"))'
+            amount = 0
+        elif len(distinct) == 1:
             price = distinct.pop()
-            set_value(price_cell, fallback if price is None else price)
-            formula = f'IF({col}4="","",{col}4*{col}9)'
-            if price is None and fallback is None:
-                needs_price = True
-                formula = f'IF({col}4="","待补单价",{col}4*{col}9)'
+            price = fallback if price is None else price
+            set_value(price_cell, price)
+            formula = f'IF(ISNUMBER({col}4),{col}4*{col}9,"{MISSING_PRICE}")'
+            amount = MISSING_PRICE if price is None else Decimal(str(price)) * units
         else:
             set_value(price_cell, fallback if None in distinct else None)
             known_prices = defaultdict(list)
-            for row, price in lane_rows:
+            for row, price, _ in lane_rows:
                 if price is not None:
                     known_prices[price].append(f"{col}{row}")
             known = "+".join(f"SUM({','.join(cells)})*{price}" for price, cells in known_prices.items())
-            missing_qty = f"{col}9-SUM({','.join(cell for cells in known_prices.values() for cell in cells)})"
+            amount = sum(Decimal(str(price)) * units for _, price, units in lane_rows if price is not None)
+            formula = known
             if None in distinct:
-                formula = f'{known}+IF({col}4="",0,({missing_qty})*{col}4)'
-                if fallback is None:
-                    needs_price = True
-                    formula = f'IF({col}4="","待补单价",{known}+({missing_qty})*{col}4)'
-            else:
-                formula = known
-        set_value(get_cell(rows[5], col), formula, formula=True)
-    total = 'IF(COUNTIF(E5:J5,"待补单价")>0,"待补单价",SUM(E5:J5))' if needs_price else "SUM(E5:J5)"
-    set_value(get_cell(rows[3], "C"), total, formula=True)
-    set_value(get_cell(rows[3], "E"), "SUM(E6:J6)", formula=True)
+                missing_rows = ",".join(f"{col}{row}" for row, price, _ in lane_rows if price is None)
+                formula = f'IF(ISNUMBER({col}4),{known}+SUM({missing_rows})*{col}4,"{MISSING_PRICE}")'
+                missing_units = sum(units for _, price, units in lane_rows if price is None)
+                amount = MISSING_PRICE if fallback is None else amount + Decimal(str(fallback)) * missing_units
+        set_value(get_cell(rows[5], col), formula, formula=True, cached=amount)
+        amounts.append(amount)
+    set_amount_total(get_cell(rows[3], "C"), "E5:J5", amounts)
+    prefix = date[2:].replace("-", "")
+    suffix = "件-JIT-石狮帆布画芯货单"
+    units = sum(line.units for line in lines)
+    displayed_amount = MISSING_PRICE if MISSING_PRICE in amounts else str(
+        sum(amounts, Decimal("0")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    )
+    title_formula = (
+        f'"{prefix} 【"&IF(ISNUMBER(C3),TEXT(C3,"0.00"),C3)&"】共"&SUM(E9:J9)&"{suffix}"'
+    )
+    set_value(get_cell(rows[1], "A"), title_formula, formula=True,
+              cached=f"{prefix} 【{displayed_amount}】共{units}{suffix}")
+    set_value(get_cell(rows[3], "E"), "SUM(E6:J6)", formula=True, cached=sheets)
     book.set_sheet(path, sheet)
+    return groups
 
 
-def factory_order(source, dest, factory, date, lines):
+def factory_order(source, dest, factory, date, lines, *, blank_images=None):
     book = Book(source)
     if factory == "石狮工厂":
-        shishi_order(book, date, lines)
+        groups = shishi_order(book, date, lines)
     else:
-        ordinary_order(book, factory, date, lines)
+        groups = ordinary_order(book, factory, date, lines)
+    calculation = book.book.find(q(S, "calcPr"))
+    if calculation is not None:
+        calculation.set("calcMode", "auto")
+        calculation.set("fullCalcOnLoad", "1")
     book.save(dest)
+    if blank_images is not None:
+        shishi = factory == "石狮工厂"
+        for row, (detail, _) in enumerate(groups, 10 if shishi else 5):
+            images = (("B", detail.work_image),) if shishi else (
+                ("E", detail.product_image), ("F", detail.work_image),
+            )
+            blank_images.extend(f"{column}{row}" for column, image in images if image is None)
+    label_rows = defaultdict(list)
+    for line in lines:
+        first_panel = panel_skus(line)[0] if factory != "石狮工厂" and is_triptych_3040(line) else None
+        label_rows[group_key(line, sku=first_panel)].append(line)
+    return [line for detail, _ in groups for line in label_rows.pop(group_key(detail), ())]
 
 
 def eight_order(source, dest, date, lines):
@@ -419,17 +686,19 @@ def eight_order(source, dest, date, lines):
     for row in data.findall(q(S, "row")):
         if row_num(row) >= 2:
             data.remove(row)
-    groups = group_lines([line for line in lines if not is_triptych_3040(line)], price_sensitive=False)
-    groups.extend((panel, panel.units) for line in lines if is_triptych_3040(line) for panel in panel_orders(line))
-    for number, (line, units) in enumerate(groups, 2):
+    production = [line for line in lines if not is_triptych_3040(line)]
+    production.extend(panel for line in lines if is_triptych_3040(line) for panel in panel_orders(line))
+    groups = {}
+    for line in production:
+        detail, units = groups.get(line.sku, (line, 0))
+        groups[line.sku] = (detail, units + line.units)
+    order = date.replace("-", "") + "HUC"
+    for number, (line, units) in enumerate(groups.values(), 2):
         row = deepcopy(sample)
         renumber(row, number)
         for cell in row.findall(q(S, "c")):
             if not re.match(r"[I-R]\d+$", cell.get("r")):
                 set_value(cell, None)
-        order = date.replace("-", "") + "HUC"
-        if getattr(line, "panel_order", None):
-            order += "-" + line.panel_order
         for col, value in {"A": order, "C": line.sku, "D": units, "E": line.product_name}.items():
             set_value(get_cell(row, col), value)
         data.append(row)

@@ -8,6 +8,33 @@ import re
 
 
 FRAME_RULE = "with-frame-v1"
+IMAGEGEN_RULE = "imagegen-print-v1"
+FULL_BLEED_UV_RULE = "imagegen-print-v1-uv-square-full-bleed"
+
+
+def full_bleed_uv(craft, sku):
+    return craft == "UV" and re.match(r"HUC\.?WKH-JIT-", sku, re.IGNORECASE) is not None
+
+
+def print_rule(line, ratio):
+    if full_bleed_uv(line.process, line.sku):
+        return FULL_BLEED_UV_RULE
+    return IMAGEGEN_RULE if ratio is None else f"{IMAGEGEN_RULE}-{ratio[0]}x{ratio[1]}"
+
+
+def canvas_ratio(line):
+    if line.process != "帆布画":
+        return None
+    fields = (line.product_name, line.spec, line.sku)
+    if line.factory == "石狮工厂":
+        # Prefer the ERP specification and ignore the artwork sequence after -JIT-.
+        sku_size = re.split(r"-JIT(?:-|$)", line.sku, maxsplit=1, flags=re.IGNORECASE)[0]
+        fields = (line.spec, line.product_name, sku_size)
+    for field in fields:
+        for size, ratio in ((r"30[\s×xX*＊✕-]*40", (3, 4)), (r"16[\s×xX*＊✕-]*24", (2, 3))):
+            if field is not None and re.search(rf"(?<!\d){size}(?!\d)", str(field)):
+                return ratio
+    return None
 
 
 def shishi_reference_prices():
@@ -43,6 +70,7 @@ def panel_orders(line):
     identity = "\0".join(line.key()).encode("utf-8")
     token = sha256(identity).hexdigest()[:10].upper()
     for position, (sku, image) in enumerate(zip(panel_skus(line), line.panel_art), 1):
-        note = " ".join(filter(None, (line.note, f"3040 三联同包 {line.sku}，第 {position} 幅")))
+        label_note = "本套在此行核对标签" if position == 1 else "与第 1 幅同套，共用标签"
+        note = " ".join(filter(None, (line.note, f"3040 三联同包 {line.sku}，第 {position} 幅；{label_note}")))
         yield replace(line, sku=sku, work_image=image, note=note, price=line.price if position == 1 else 0,
                       panel_order=f"{token}-{position}")
