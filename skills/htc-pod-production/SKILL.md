@@ -25,6 +25,11 @@ description: Use when a prepared HTC product folder should go through gallery an
 
 文案由 Codex 校验并定稿后，图像对话当轮按[文案交接与回执](references/listing-copy-handoff.md)发布产品名称、标题模板、五点和产品描述，并通知本批上架对话读取。上架对话记录接收回执并用同版文案填表，云图链接后到。发送成功只代表已通知，收到回执才算交接。
 
+## 跨对话启动和完工清理的硬规则
+
+- 创建或恢复同批上架对话时，在分发消息里明确引用 `$htc-pod-production` 和 `$htc-listing-workflow`。接收方先读取当前版本的两份 Skill，回执写清已加载的 Skill、批次、角色和接下来负责的动作。按[固定交接格式](references/production-coordination.md#固定交接格式)发送及接收以后每次阶段交接。
+- 本批范围内的最终交付都已落盘、两个角色已完成且工作台任务已结束时，由调度方按[完工整理与清理](references/production-cleanup.md)自动整理并清除已确认可删的中间文件。完成验收和清理后才汇报交付。
+
 ## 双对话调度的硬规则
 
 - 完整生产默认走双对话。收到明确的新建对话请求，或用户已明确授权本工作流启动时自动建上架对话，就在识别商品目录后立即按[双对话调度与防撞](references/production-coordination.md)登记批次、锁定配对并按固定模板命名。本对话负责轮播图、PSD 和套图，新对话负责 SKU、图片命名与上架表。启动授权已明确时必须主动建对话或复用配对。首 SKU、商品资料、审核和 MCP 状态均按阶段处理，不作为分发前置条件。查不清属于哪一批时暂停新建，同一批只允许一对对话。

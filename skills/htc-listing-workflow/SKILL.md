@@ -9,7 +9,7 @@ description: Use when preparing HTC/Amazon POD artwork batches, parent-child lis
 
 ## 从已有资料按阶段开工
 
-接受固定商品目录和已填上架样板、聊天中明确给出的批次资料，或 [合并中文输入表单](references/structured-input.md)。Codex 先扫描本商品工作区的上架表模板，缺模板或缺事实再读 `产品信息.md`，并用实拍补充可见事实。扫描完成前不要求运营补交已有资料。使用总调度 Skill 时主动读取[本批文案交接包](../htc-pod-production/references/listing-copy-handoff.md)，登记收件回执。云图到齐前用定稿文案填写本批可写字段，并登记实际写入的工作簿。
+接受固定商品目录和已填上架样板、聊天中明确给出的批次资料，或 [合并中文输入表单](references/structured-input.md)。Codex 先扫描本商品工作区的上架表模板，缺模板或缺事实再读 `产品信息.md`，并用实拍补充可见事实。扫描完成前不要求运营补交已有资料。作为配对上架对话启动或恢复时，先读取 `$htc-pod-production` 与本 Skill 的当前版本，登记读取回执。使用总调度 Skill 时主动读取[本批文案交接包](../htc-pod-production/references/listing-copy-handoff.md)，登记收件回执。云图到齐前用定稿文案填写本批可写字段，并登记实际写入的工作簿。
 
 - **盘点和识图**可以在可用印花明确时开始。标题、重量、云图还在准备时，继续盘点并生成候选关键词。
 - **正式分配 SKU**需要本批首号、商品模式和已确认的印花分组。按[首 SKU 取值规则](references/structured-input.md#从上架表读取本批首-sku)检查本批上架表、批次指令和已登记记录。有可用首 SKU 就采用并记录来源，无需运营再抄一次。遇到首号缺失、碰撞或父子归属歧义时，只暂停受影响的编号。
