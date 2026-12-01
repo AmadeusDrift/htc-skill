@@ -90,6 +90,6 @@
 
 1. 使用已通过自检的连接。用 `list_templates` 按实际 PSD 路径和哈希查找既有 `template_id`。需要导入时调用 `import_templates`，参数 `paths` 为实际绝对路径列表。返回 `task_id` 时用 `get_operation` 的 `operation_id` 查询，直接返回已导入数量时接着查询模板。用 `get_template` 核对场景和兼容性。出现兼容问题时记录具体图位，继续其他已具备条件的阶段。
 2. 在本批 `套图交付/` 下保存工作台的 JSON 清单并登记路径。`templates` 每项包含 `template_id`、`sha256` 和 `scenes`，把 `get_template` 返回的场景 `id` 写作 `scene_id`，另填经确认的平台 `slot`。`artworks` 每项包含 `path`、`sha256`、业务 `sku` 和 `template_id`。同一原图在同一模板用于不同实际 SKU 时，传入各自字节一致的 SKU 命名副本，并保留共同原图来源。`export` 提供 `mode`、本地 `output`、`format` 和实际验收过的工作台 `settings`。提交前确认 `output` 为本批 `套图交付/成品图/` 的绝对路径。Photoshop 母版的 `canvas`、`alpha` 归一化策略单独保存。套图使用工作台支持并已实测的 `fit`、`orientation` 等参数；有差异的印花按适配结果分批或用已经验证的专用源。
-3. 用户确认的边套边传用 `cloud` 和 JPG，每个 SKU 提供主图图位 1，其他图位按类目样板和工作台范围核对。工作台保存本地成图并自动上传云图。先套后传用 `local`。用户资料没有约定自动上传时先在本地推进，并保留回填所需的映射。
+3. 用户确认的边套边传用 `cloud` 和 JPG，每个 SKU 提供主图图位 1，其他图位按类目样板和工作台范围核对。工作台保存本地成图并自动上传云图。沿用本批指定或已授权的既有交付方式。先套后传用 `local`。自动上传未获授权时先完成本地产物和可填字段，跟踪本批已有的云图交付路径，并保留回填映射。
 4. `plan_batch` 接收 `manifest_path`。自行核对预计图片数和预检示例，通过后直接用 `submit_batch` 传 `plan_id` 及本次提交登记的 UUID `request_id`。同一提交的技术重试沿用该 ID。轮询 `get_batch` 设 `summary_only: true`，需要产物时查询明细或使用结果清单。`control_batch` 用于该批失败或暂停，后续再次查询原 `batch_id`。
 5. 上架链接来自同一批实际确认的 URL，以 `sku` 和 `slot` 对应平台字段。`ready_to_fill` 在本地模式可表示成图已齐，回填时仍逐图核对 URL。用原类目工作簿的真实规则校验行角色、必填、下拉、公式和宏。没有可用 MCP 连接时完成本地已能执行的阶段，记录套图的具体阻塞和可用于续跑的清单路径。
