@@ -81,6 +81,28 @@ def write_once(path, content):
         temp_path.unlink(missing_ok=True)
 
 
+def record_application(receipts, info, workbook):
+    digest = hashlib.sha256()
+    with workbook.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    workbook_hash = digest.hexdigest()
+    entry = dict(info, status="applied", workbook=str(workbook), workbook_sha256=workbook_hash)
+    content = encode(entry)
+    stem = f"listing-copy-v{info['version']}"
+    # Keep the first receipt readable by existing batch records.
+    receipt = receipts / f"{stem}.applied.json"
+    try:
+        write_once(receipt, content)
+    except ValueError:
+        workbook_key = hashlib.sha256(
+            encode([os.path.normcase(str(workbook)), workbook_hash])
+        ).hexdigest()
+        receipt = receipts / f"{stem}.{workbook_key}.applied.json"
+        write_once(receipt, content)
+    return receipt, workbook_hash
+
+
 def latest_version(outbox):
     return max(
         (int(match[1]) for p in outbox.glob("listing-copy-v*.json")
@@ -141,8 +163,8 @@ def main():
             if (not workbook.is_file() or workbook.suffix.lower() not in (".xlsx", ".xlsm")
                     or not workbook.is_relative_to((batch / "上架交付").resolve())):
                 raise ValueError("Expected a delivered workbook under 上架交付")
-            receipt = receipts / f"listing-copy-v{version}.applied.json"
-            write_once(receipt, encode(dict(info, status="applied", workbook=str(workbook))))
+            receipt, workbook_hash = record_application(receipts, info, workbook)
+            info["workbook_sha256"] = workbook_hash
         if args.action != "publish":
             info["receipt"] = str(receipt)
         print(json.dumps(info, ensure_ascii=True))
