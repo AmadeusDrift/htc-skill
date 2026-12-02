@@ -49,7 +49,7 @@ description: Use when a prepared HTC product folder should go through gallery an
 
 ## 轮播图必须使用本机通用 POD
 
-图像对话在写拍摄方案或发起生图前，必须实际打开本机已安装的 `$htc-general-pod-generator` 的 `SKILL.md` 和 `references/gallery-review.md`，并在本批记录保存实际路径。先按它规划图位，再按它检查实际成图。只有在用户明确指定其他做图 Skill 时才按指定范围调用。
+图像对话在写拍摄方案或发起生图前，必须实际打开本机已安装的 `$htc-general-pod-generator` 的 `SKILL.md` 和 `references/gallery-review.md`，并在本批记录保存实际路径。按[新版轮播接入](references/production-folder.md#新版轮播接入)把本批资料传给通用 POD，再按它规划图位、制作视觉样张和检查实际成图。视觉样张由 Codex 自查，不单独发审。只有在用户明确指定其他做图 Skill 时才按指定范围调用。
 
 主图按本商品的拍摄方案、实物和适用渠道要求设计。用户针对某一产品或批次指定的构图、背景和图位要求，写入该批记录及拍摄方案。发审前比对实际首图与本批方案，自行修正偏离的图位。
 
