@@ -1,0 +1,4 @@
+interface:
+  display_name: "HTC 套图与上架总调度"
+  short_description: "从商品目录并行完成轮播、SKU 命名、PSD 套图和上架表"
+  default_prompt: "使用 $htc-pod-production 处理这个商品目录，先并行推进资料已齐的阶段，再按 SKU 和图位完成套图及上架交接。"

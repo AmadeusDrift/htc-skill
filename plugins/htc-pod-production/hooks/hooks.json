@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B -X utf8 \"${PLUGIN_ROOT}/hooks/stop.py\"",
+            "commandWindows": "python -B -X utf8 (Join-Path $env:PLUGIN_ROOT 'hooks/stop.py')",
+            "timeout": 15,
+            "statusMessage": "检查 HTC 批次是否还有工作"
+          }
+        ]
+      }
+    ]
+  }
+}

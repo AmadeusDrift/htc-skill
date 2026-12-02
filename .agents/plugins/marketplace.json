@@ -1,0 +1,12 @@
+{
+  "name": "htc-local",
+  "interface": {"displayName": "HTC 本地插件"},
+  "plugins": [
+    {
+      "name": "htc-pod-production",
+      "source": {"source": "local", "path": "./plugins/htc-pod-production"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}

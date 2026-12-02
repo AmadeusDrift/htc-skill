@@ -1,5 +1,11 @@
 # POD 商品视觉与智能对象母版
 
+## HTC POD 生产插件
+
+Windows 本机 Codex 可安装 **HTC POD 生产插件 0.1.2**。插件包含双对话调度、轮播发审前自查、PSD 实套验收、套图工作台 MCP 交接和自动续跑。
+
+[下载安装包](plugins/downloads/HTC-POD-Production-0.1.2.zip) · [安装和使用说明](plugins/README.md)
+
 ## 运营使用指南
 
 **第一次使用，请先阅读 [HTC 运营使用指南（PDF，10 页）](docs/HTC运营使用指南.pdf)。**
