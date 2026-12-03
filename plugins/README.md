@@ -1,22 +1,22 @@
-# HTC POD 生产插件 0.1.3
+# HTC POD 生产插件 0.1.4
 
-[下载 Windows 安装包](https://raw.githubusercontent.com/AmadeusDrift/htc-skill/main/plugins/downloads/HTC-POD-Production-0.1.3.zip) · [查看插件源码](htc-pod-production)
+[下载 Windows 安装包](https://raw.githubusercontent.com/AmadeusDrift/htc-skill/main/plugins/downloads/HTC-POD-Production-0.1.4.zip) · [查看插件源码](htc-pod-production)
 
-安装包 SHA-256 为 `e29aed557957738348bda279dee1ddf8f598e1210b6ed5443930dd68e845aee5`。
+安装包 SHA-256 为 `dfd922ae633eb8687d053112f0aed77940740354811c6879d8d981cfb53609c3`。
 
 ## 复制给运营的提示词
 
 在 Windows 的 Codex 中粘贴这一段即可。
 
 ```text
-请帮我在这台 Windows 电脑上安装或更新 HTC POD 生产插件 0.1.3。请从 https://github.com/AmadeusDrift/htc-skill/blob/main/plugins/README.md 下载本版 ZIP，核对页面上的 SHA-256，解压到我用户目录下的固定位置，运行 Install-HtcProduction.ps1。已有旧版就升级，首次使用就安装。保留我的个人 Skill 和现有套图、云图配置。完成后核对插件版本、$htc-production 入口和 Stop Hook 状态。如果需要我亲自信任 Hook，请告诉我在哪里点。本次只做安装和自检。
+请帮我更新这台 Windows 电脑上的两个工具。先确认套图工作台没有运行中的批次，关闭工作台，从 https://github.com/AmadeusDrift/yuntu-mockup-workbench/releases/tag/v1.1.4 下载 Windows x64 安装包，核对发布页的 SHA-256 后安装 1.1.4。再从 https://github.com/AmadeusDrift/htc-skill/blob/main/plugins/README.md 下载 HTC POD 生产插件 0.1.4，核对 SHA-256，解压到本机固定目录后运行 Install-HtcProduction.ps1。保留我的个人 Skill、模板、批次记录和云图配置。更新后请用套图 MCP 查询工作台版本，确认是 1.1.4，再确认插件是 0.1.4、能用 $htc-production、Stop Hook 已启用并受信任。如果有批次正在跑，请等它完成；如果需要我点安装确认、信任 Hook 或重新打开 Codex，请告诉我具体操作。此次只更新和自检。
 ```
 
 ## 手动安装或升级
 
-1. 下载并解压到当前用户的固定目录，例如 `%LOCALAPPDATA%\HTC\POD-Production\0.1.3`。Codex 的本地市场会引用这个目录。
-2. 在解压目录打开 PowerShell，运行 `.\Install-HtcProduction.ps1`。首次安装和从 0.1.2 更新都用这个脚本。
-3. 在 Codex 的 Hooks 设置中审查并信任 HTC 的 Stop Hook。CLI 可输入 `/hooks`。需要刷新工具时，在 Codex 新开对话，核对版本为 0.1.3。
+1. 下载并解压到当前用户的固定目录，例如 `%LOCALAPPDATA%\HTC\POD-Production\0.1.4`。Codex 的本地市场会引用这个目录。
+2. 在解压目录打开 PowerShell，运行 `.\Install-HtcProduction.ps1`。首次安装和从旧版更新都用这个脚本。
+3. 在 Codex 的 Hooks 设置中审查并信任 HTC 的 Stop Hook。CLI 可输入 `/hooks`。需要刷新工具时，在 Codex 新开对话，核对版本为 0.1.4。
 4. 本机需要 Codex CLI 和 Python 3.11 或更高版本。正式图像生产还使用 Pillow、NumPy、Photoshop 和套图工作台。已有的套图、云图注册可沿用。[工作台连接说明](htc-pod-production/skills/htc-pod-production/references/production-folder.md#首次注册与连接自检)
 
 如果安装器提示已有个人同名 `htc-production`，保留该 Skill，在 Codex 的插件页启用本包后，从技能选择器使用 `$htc-pod-production:htc-production`。

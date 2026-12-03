@@ -1,6 +1,6 @@
 {
   "name": "htc-pod-production",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "双对话完成 HTC 轮播、实套和正式上架表。",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",

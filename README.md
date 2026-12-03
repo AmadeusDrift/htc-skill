@@ -2,9 +2,9 @@
 
 ## HTC POD 生产插件
 
-Windows 本机 Codex 可安装 **HTC POD 生产插件 0.1.3**。图像和上架两个对话按同一批推进。首套轮播和实套通过后接着生产，正式表统一放在商品目录的 `01_上架表`。
+Windows 本机 Codex 可安装 **HTC POD 生产插件 0.1.4**。图像和上架两个对话按同一批推进。首套轮播和实套通过后接着生产，正式表统一放在商品目录的 `01_上架表`。
 
-[下载 0.1.3 安装包](https://raw.githubusercontent.com/AmadeusDrift/htc-skill/main/plugins/downloads/HTC-POD-Production-0.1.3.zip) · [安装说明和运营更新提示词](plugins/README.md)
+[下载 0.1.4 安装包](https://raw.githubusercontent.com/AmadeusDrift/htc-skill/main/plugins/downloads/HTC-POD-Production-0.1.4.zip) · [安装说明和运营更新提示词](plugins/README.md)
 
 ## 运营使用指南
 

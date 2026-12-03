@@ -17,7 +17,7 @@ MockupCore.run(function(){
                 var flat=app.open(C.file(scene.base)),base;try{base=flat.activeLayer.duplicate(doc,ElementPlacement.PLACEATBEGINNING);}finally{flat.close(SaveOptions.DONOTSAVECHANGES);app.activeDocument=doc;}base.name='FIXED_SCENE';base.move(g,ElementPlacement.INSIDE);
                 if(base.bounds[0].as('px')!==0||base.bounds[1].as('px')!==0||Math.round(base.bounds[2].as('px'))!==p.document[0]||Math.round(base.bounds[3].as('px'))!==p.document[1])throw Error('Scene size mismatch: '+scene.base+' '+C.bounds(base));
                 for(var k=0;k<(scene.prints||[]).length;k++){
-                    phase=p.id+'/scene-'+scene.number+'/print-'+k;var map=scene.prints[k],l=mother.duplicate(g,ElementPlacement.INSIDE);l.name='PRINT_'+(k+1)+'_'+map.id;l.visible=true;doc.activeLayer=l;l.blendMode=map.blend==='multiply'?BlendMode.MULTIPLY:BlendMode.NORMAL;
+                    phase=p.id+'/scene-'+scene.number+'/print-'+k;var map=scene.prints[k],l=mother.duplicate(g,ElementPlacement.INSIDE);l.name='PRINT_'+(k+1)+'_'+map.id;l.visible=true;doc.activeLayer=l;l.blendMode=BlendMode.NORMAL;
                     C.quad(l,map.quad);if(map.alpha_mask){C.alphaMask(doc,l,map.alpha_mask);}else{C.mask(doc,map.mask||map.quad);}
                 }
                 g.visible=scene.number===1;

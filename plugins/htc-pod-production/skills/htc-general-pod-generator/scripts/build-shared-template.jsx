@@ -17,7 +17,7 @@ MockupCore.run(function(){
                 var base=C.placed(scene.base);base.name='FIXED_SCENE';base.move(g,ElementPlacement.INSIDE);
                 if(base.bounds[0].as('px')!==0||base.bounds[1].as('px')!==0||Math.round(base.bounds[2].as('px'))!==p.document[0]||Math.round(base.bounds[3].as('px'))!==p.document[1])throw Error('Scene size mismatch: '+scene.base);
                 for(var k=0;k<(scene.prints||[]).length;k++){
-                    phase=p.id+'/scene-'+scene.number+'/print-'+k;var map=scene.prints[k],l=mother.duplicate(g,ElementPlacement.INSIDE);l.name='PRINT_'+(k+1);l.visible=true;doc.activeLayer=l;l.blendMode=BlendMode.MULTIPLY;
+                    phase=p.id+'/scene-'+scene.number+'/print-'+k;var map=scene.prints[k],l=mother.duplicate(g,ElementPlacement.INSIDE);l.name='PRINT_'+(k+1);l.visible=true;doc.activeLayer=l;l.blendMode=BlendMode.NORMAL;
                     C.quad(l,map.quad);C.mask(doc,map.mask||map.quad);
                 }
                 g.visible=scene.number===1;

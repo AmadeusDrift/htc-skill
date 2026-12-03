@@ -7,7 +7,7 @@
 - 根字段为 id、document（场景像素尺寸）、canvas（印花母稿像素尺寸）、ppi、scenes。
 - 场景有 label、original、base、base_status 和 instances。输入路径相对于工程 JSON。base_status 为 verified 或 estimated，固定图 instances 留空。
 - 实例有 id、basis、product、printable、protected 和 faces。basis 为 verified 或 estimated。三种蒙版可用原尺寸灰度 PNG（白为有效），也可用画布像素多边形数组。
-- 每个 face 的 target 为按左上、右上、右下、左下周界排列的四个目标点。source 使用同样顺序，母稿坐标以 0 到 1 表示，默认是整张。可附 face.mask 限定子面。按需要选 normal 或 multiply；适用效果应在原生导出检查。
+- 每个 face 的 target 为按左上、右上、右下、左下周界排列的四个目标点。source 使用同样顺序，母稿坐标以 0 到 1 表示，默认是整张。可附 face.mask 限定子面。印花层统一使用正常模式，并在 Photoshop 原生导出和工作台试导中核对印花颜色。
 - 复杂遮挡可在实例里使用 occluders。每个对象分别填写 id、kind、mask 和 basis，kind 可为 opaque、translucent 或 structure，遮挡蒙版只作用于其与布面重叠的位置。透明物只有合成图时采用 preserve，保留玻璃重叠区并标待确认。有可独立验证的透射蒙版时可用 matte，并以配套的干净底图和实换检查透射效果。
 - 不透明细边可另给原尺寸灰度 trimap，白色是确认遮挡、黑色是确认可见背景、灰色是需沿原图边缘推断的像素。工具保留两类确认区域，用原图局部颜色细化灰区。保持底图修复蒙版与最终遮挡一致。低反差、阴影、旧印花和真实装饰同色的地方用原尺寸输出检查。
 - face 可标 part（如 top、front、back、rounded-edge）、depth（数值越大越靠前）与 artwork（replace 或 preserve）。可见背面需要保留时可用 preserve 加独立蒙版，工具以其深度遮住较后的印花面。背面若与正面使用独立印花源，应另建对应通道，当前模板使用一个共享母稿。

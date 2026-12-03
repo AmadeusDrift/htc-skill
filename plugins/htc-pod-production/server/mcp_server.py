@@ -87,7 +87,7 @@ def handle(message):
         return {
             "protocolVersion": requested if requested in VERSIONS else "2025-06-18",
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "htc-production", "version": "0.1.3"},
+            "serverInfo": {"name": "htc-production", "version": "0.1.4"},
         }
     if method == "ping":
         return {}
