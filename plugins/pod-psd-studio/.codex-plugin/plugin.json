@@ -1,0 +1,9 @@
+{
+  "name": "pod-psd-studio",
+  "version": "0.1.3",
+  "description": "在 Codex 里制作和复核可换印花的 Photoshop PSD。",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json",
+  "requires_local_executor": true,
+  "interface": {"displayName": "POD PSD 制作", "shortDescription": "蒙版、透视、PSD 实换和视觉复核"}
+}

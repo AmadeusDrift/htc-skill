@@ -34,3 +34,10 @@
 图像和上架两个对话配对推进。上架对话建好后，商品目录会显示「待接手」，收到开工回执后自动撤下。缺少权限时，提示会说明目标对话、谁能处理和接手方法。运营审核完整首套轮播与实际套印效果后，系统按原批次继续。
 
 各批正式表统一在商品目录的 `01_上架表`。其他成果按日期批次分为第一工作流成果、SKU 命名、产品命名、图片命名和其他相关资料。正式表的售卖行包装长度统一为 **0.01 英寸**。
+
+## POD PSD 制作插件 0.1.3
+
+- [下载 0.1.3 安装包](https://raw.githubusercontent.com/AmadeusDrift/htc-skill/main/plugins/downloads/POD-PSD-Codex-Plugin-0.1.3.zip)。SHA-256 为 `245b2e12f488d0ffd5f7b56c35b183524fbed106dda11accf0dc08393a934937`。
+- [POD PSD 制作 Skill](pod-psd-studio/skills/pod-psd-studio/SKILL.md)。
+
+新版按军牌模板的结构生成联动 PSD，将每个场景的固定底图 `FIXED_SCENE` 置入为嵌入式智能对象并对齐画布。解压后，在固定目录按包内说明运行 `Install-PodPsdStudio.ps1`。

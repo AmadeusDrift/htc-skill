@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pod-psd-studio",
+  "version": "0.1.3",
+  "description": "Build and visually verify editable POD Photoshop templates on Windows."
+}

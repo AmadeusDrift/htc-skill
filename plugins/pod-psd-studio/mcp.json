@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "pod-psd-studio": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-B", "-X", "utf8", "./server/mcp_server.py"],
+      "cwd": ".",
+      "startup_timeout_sec": 20,
+      "tool_timeout_sec": 620
+    }
+  }
+}
