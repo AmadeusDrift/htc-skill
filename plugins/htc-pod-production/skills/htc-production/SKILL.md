@@ -39,6 +39,7 @@ description: 在准备好的 HTC 商品目录启动或恢复图像和上架两�
 
 - 用 submit_workbench_batch 提交同批实际场景和源图清单，默认边套边传 JPG 1000×1000、质量 80、72 PPI。用 wait_batch_progress(batch_dir,action,thread_id) 跟进本角色队列、对方回执及接手。超时、排队、PS 占用和部分上传失败自动重试原请求；回执未知先查原任务。需要备用云图时先核对已停原传输、成品和上传授权。
 - 上架对话看到 receive_cloud 时读取本批 cloud 并登记 cloud_received(thread_id,sha256)。收到定稿和全量云图后 listing_finished(listing_thread,manifest_sha256,applied_count) 会用冻结样板、草稿和对应 SKU 图位实际生成、重开并校验正式表。可选 workbook 指本批已登记草稿。每个适用售卖行包装长度统一为 0.01 英寸，原填 0.1 也改；包装重量空值默认 0.1 磅，其他已有商品数据按样板继承。
-- 图像对话收到 finish_cleanup 就 production_finalized(image_thread)，核对已整理清单。给运营直接发 listing_final.path 的可点击链接。正式表统一放商品根“01_上架表”；其余打开“年月日第N批”即分别看到第一工作流成果、SKU命名、产品命名、图片命名、其他相关资料。批次结果目录用于技术恢复。
+- 正式上架表重开核对后，插件在同一目录生成库存补充 CSV。按正式表中的可售子 SKU 或独立 SKU 各写一行，依次为 `Default`、SKU、`5`、`GOOD` 和两个空日期字段。父 SKU 无库存行。
+- 图像对话收到 finish_cleanup 就 production_finalized(image_thread)，核对已整理清单。给运营直接发正式上架表 `listing_final.path` 和库存补充表 `listing_final.inventory.path` 的可点击链接。两份表放在商品根“01_上架表”。其余打开“年月日第N批”即分别看到第一工作流成果、SKU命名、产品命名、图片命名、其他相关资料。批次结果目录用于技术恢复。
 - 若确有外部缺项，continuation_blocked(thread_id,action,kind,detail,owner,remedy,impact) 记录当前阶段的 missing_material 或 dependency_missing、影响的 SKU/字段和责任人。解决后恢复该阶段。pause_batch 只用于用户要求暂停；恢复用 resume_batch(thread_id,action?)。每次只跟进本角色的下一步。首套发审后才等人审核。Codex 关闭后已提交的工作台任务按原系统运行，再打开任一已绑定对话并恢复原批次即可接续。
 

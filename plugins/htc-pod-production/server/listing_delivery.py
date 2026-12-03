@@ -28,6 +28,8 @@ TEMPLATE_DIRS = {"上架样板", "上架表模板", "上架模板", "上架表�
                  "上架模版", "上架表样表", "listing-template", "listing-templates"}
 FOLDERS = ("第一工作流成果", "SKU命名", "产品命名", "图片命名", "其他相关资料")
 JOURNAL = ".htc-listing-publication.json"
+INVENTORY_HEADER = ("BIN", "Merchant SKU", "Quantity", "Disposition (GOOD/BAD)",
+                    "Expiration Date (DD/MM/YYYY)", "Manufacturing Date (DD/MM/YYYY)")
 CELL = re.compile(r"([A-Z]{1,3})([1-9][0-9]*)$")
 
 
@@ -1154,6 +1156,23 @@ def archive_copy(file, checksum, folder, name=None):
     return reference(dest)
 
 
+def publish_inventory(path, content, checksum, prior):
+    if prior != checksum:
+        fd, filename = tempfile.mkstemp(prefix=".htc-inventory-", dir=path.parent)
+        staged = Path(filename)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(content)
+            if prior:
+                require(digest(path) == prior, "库存补充表在发布前被更改")
+                os.replace(staged, path)
+            else:
+                install_new(staged, path)
+        finally:
+            staged.unlink(missing_ok=True)
+    require(digest(path) == checksum, "库存补充表落盘哈希与验收内容不符")
+
+
 def validate_and_publish(directory, state, data):
     directory = Path(directory).resolve(strict=True)
     product, delivery, final = delivery_dirs(directory, state)
@@ -1175,42 +1194,60 @@ def validate_and_publish(directory, state, data):
         target = (final / name).resolve()
         require(target.parent == final, "正式工作簿位置越界")
         checksum = digest(temp)
+        inventory_path = (final / f"{Path(name).stem} 库存补充表.csv").resolve()
+        require(inventory_path.parent == final, "库存补充表位置越界")
+        sale_skus = [row["sku"] for row in expected["rows"] if row["role"] != "parent"]
+        inventory_text = io.StringIO(newline="")
+        writer = csv.writer(inventory_text)
+        writer.writerow(INVENTORY_HEADER)
+        writer.writerows(("Default", sku, 5, "GOOD", "", "") for sku in sale_skus)
+        inventory_bytes = inventory_text.getvalue().encode("utf-8")
+        inventory_hash = hashlib.sha256(inventory_bytes).hexdigest()
+        inventory = {"path": str(inventory_path), "sha256": inventory_hash, "sku_count": len(sale_skus)}
         receipt = {"batch_id": state["batch_id"], "path": str(target), "sha256": checksum, "date": stamp,
-                   "input_sha256": hashes, "applied_count": len(urls), "validation": validation}
+                   "input_sha256": hashes, "applied_count": len(urls), "validation": validation, "inventory": inventory}
         if previous:
             require(previous.get("path") == str(target), "修订版 SKU 范围或商品名与本批正式表不符")
         for ref in hashes:
             path = template if ref == "template" else Path(state[ref]["path"])
             require(digest(path) == hashes[ref], f"成表期间 {ref} 输入发生变化，请用新版本重试")
         pending = previous.get("status") == "publishing"
+        previous_inventory = previous.get("inventory", {})
         if pending:
             require(previous.get("sha256") == checksum and previous.get("input_sha256") == hashes,
                     "本批已有发布中的工作簿，须先按原输入恢复")
+            require(not previous_inventory or all(previous_inventory.get(k) == v for k, v in inventory.items()),
+                    "本批已有发布中的库存补充表，须先按原输入恢复")
         claim_destination(directory, product, target, previous)
-        if target.exists():
-            existing = digest(target)
+        claim_destination(directory, product, inventory_path, previous_inventory)
+        prior_inventory = digest(inventory_path) if inventory_path.exists() else None
+        if prior_inventory:
+            require(prior_inventory in {previous_inventory.get("sha256"), previous_inventory.get("prior_sha256")},
+                    "库存补充表位置已有其他批次或外部改动的文件")
+        prior = digest(target) if target.exists() else None
+        if prior:
             owned = {previous.get("sha256"), previous.get("prior_sha256")} if previous else set()
-            require(existing in owned, f"正式表位置已有其他批次或外部改动的文件：{target}")
-            if existing == checksum:
-                with Book(template) as source:
-                    check_reopened(source, target, sheet, expected)
-                atomic_json(directory / JOURNAL, receipt | {"status": "published"})
-                return receipt
-            require(existing == (previous.get("prior_sha256") if pending else previous.get("sha256")),
-                    "交付工作簿已被外部改写")
-            archive_copy(target, existing, ensure_folder(delivery, FOLDERS[-1]), f"旧版-{target.name}")
+            require(prior in owned, f"正式表位置已有其他批次或外部改动的文件：{target}")
+            if prior != checksum:
+                require(prior == (previous.get("prior_sha256") if pending else previous.get("sha256")),
+                        "交付工作簿已被外部改写")
+                archive_copy(target, prior, ensure_folder(delivery, FOLDERS[-1]), f"旧版-{target.name}")
         elif previous and not pending:
             require(previous["sha256"] == checksum, "旧版正式表已丢失，无法完成修订归档")
-        prior = digest(target) if target.exists() else None
-        atomic_json(directory / JOURNAL, receipt | {"status": "publishing", "prior_sha256": prior})
-        if prior:
-            require(digest(target) == prior, "正式表在发布前被更改")
-            os.replace(temp, target)
-        else:
-            install_new(temp, target)
+        if prior_inventory and prior_inventory != inventory_hash:
+            archive_copy(inventory_path, prior_inventory, ensure_folder(delivery, FOLDERS[-1]), f"旧版-{inventory_path.name}")
+        atomic_json(directory / JOURNAL, receipt | {"status": "publishing", "prior_sha256": prior,
+                    "inventory": inventory | {"prior_sha256": prior_inventory}})
+        if prior != checksum:
+            if prior:
+                require(digest(target) == prior, "正式表在发布前被更改")
+                os.replace(temp, target)
+            else:
+                install_new(temp, target)
         require(digest(target) == checksum, "正式表落盘哈希与验收文件不符")
         with Book(template) as source:
             check_reopened(source, target, sheet, expected)
+        publish_inventory(inventory_path, inventory_bytes, inventory_hash, prior_inventory)
         atomic_json(directory / JOURNAL, receipt | {"status": "published"})
         return receipt
     finally:
@@ -1224,10 +1261,15 @@ def check_publication_receipt(directory, state):
     require((directory / JOURNAL).is_file(), "本批缺经过重开验证的正式发布记录")
     log = read(directory / JOURNAL)
     require(log.get("status") == "published" and log.get("batch_id") == state.get("batch_id") and
-            all(log.get(key) == receipt.get(key) for key in ("path", "sha256", "input_sha256", "applied_count", "validation")) and
+            all(log.get(key) == receipt.get(key) for key in
+                ("path", "sha256", "input_sha256", "applied_count", "validation", "inventory")) and
             log["input_sha256"] == input_hashes(state), "正式表、当前输入和本批发布回执不一致")
     path = Path(log["path"]).resolve(strict=True)
     require(path.parent == final and digest(path) == log["sha256"], "正式表已丢失、移动或内容发生变化")
+    if inventory := log.get("inventory"):
+        inventory_path = Path(inventory["path"]).resolve(strict=True)
+        require(inventory_path.parent == final and digest(inventory_path) == inventory["sha256"],
+                "库存补充表已移动或内容发生变化")
     return receipt
 
 

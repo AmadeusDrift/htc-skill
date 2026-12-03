@@ -98,7 +98,7 @@ def _call(server, name, arguments):
 
         try:
             request(1, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {},
-                                      'clientInfo': {'name': 'htc-pod-production', 'version': '0.1.5'}}, 30)
+                                      'clientInfo': {'name': 'htc-pod-production', 'version': '0.1.6'}}, 30)
             send({'method': 'notifications/initialized'})
             result = request(2, 'tools/call', {'name': name, 'arguments': arguments}, RPC_TIMEOUT)
             if result.get('isError'):

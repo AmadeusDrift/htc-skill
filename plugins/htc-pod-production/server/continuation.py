@@ -18,11 +18,11 @@ STEPS = {
     "submit_workbench": "预检并按本批原请求提交。",
     "poll_workbench": "用 wait_batch_progress 跟踪原工作台任务。",
     "reconcile_legacy": "读取 previous_evidence 和 legacy_review，找回原请求与任务，重验原产物并用 legacy_recovered 接回。",
-    "finish_cleanup": "登记 production_finalized；核对返回的正式表与已整理文件。",
+    "finish_cleanup": "登记 production_finalized，核对正式上架表、库存补充表和已整理文件。",
     "repair_delivery": "按原始输入和发布回执恢复正式表，重验后收口。",
     "confirm_listing_start": "用本对话实际 ID 和原预约登记 listing_started。",
     "prepare_listing": "从原样板取首 SKU、父子关系和机读列，登记不可变 mapping 和实际草稿。",
-    "apply_cloud": "用 listing_finished 从本批草稿、定稿和云图写出并核验正式表。",
+    "apply_cloud": "用 listing_finished 从本批草稿、定稿和云图写出并核验正式上架表和库存补充表。",
 }
 WAITING = {"wait_sku_mapping", "wait_listing_final", "wait_image_handoff", "wait_cleanup", "wait_pairing", "poll_workbench", "submit_workbench"}
 for action in WAITING - {"poll_workbench", "submit_workbench"}:

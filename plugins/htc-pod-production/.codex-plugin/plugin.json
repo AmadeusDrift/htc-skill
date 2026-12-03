@@ -1,7 +1,7 @@
 {
   "name": "htc-pod-production",
-  "version": "0.1.5",
-  "description": "双对话完成 HTC 轮播、实套和正式上架表。",
+  "version": "0.1.6",
+  "description": "双对话完成 HTC 轮播、实套、正式上架表和库存补充表。",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",
   "mcpServers": "./mcp.json",
