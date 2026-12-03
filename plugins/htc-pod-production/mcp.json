@@ -4,8 +4,10 @@
     "htc-production": {
       "type": "stdio",
       "command": "python",
-      "args": ["-B", "-X", "utf8", "${PLUGIN_ROOT}/server/mcp_server.py"],
-      "cwd": "${PLUGIN_ROOT}"
+      "args": ["-B", "-X", "utf8", "./server/mcp_server.py"],
+      "cwd": ".",
+      "startup_timeout_sec": 20,
+      "tool_timeout_sec": 600
     }
   }
 }

@@ -3,8 +3,11 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import os
+import re
 import shutil
 import sys
+import tempfile
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 import numpy as np
@@ -18,9 +21,18 @@ def load(path):
 
 def save(path, data):
     path = Path(path)
-    staged = path.with_suffix(path.suffix + ".tmp")
-    staged.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    staged.replace(path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+        staged = Path(handle.name)
+        try:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+        except BaseException:
+            handle.close()
+            staged.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(staged, path)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def digest(path):
@@ -216,6 +228,17 @@ def prepare(manifest, out):
     if not any(scene["prints"] for scene in scene_configs):
         raise ValueError("At least one replaceable instance is required")
     test_artwork(canvas, assets)
+    inputs = [{"id": name, "path": str(assets / f"{name}.png")} for name in ("full", "grid", "transparent")]
+    actual = job.get("review_artworks")
+    if actual is not None:
+        kinds = ("text", "cutout", "text_graphic", "full_bleed")
+        if not isinstance(actual, dict) or set(actual) != set(kinds):
+            raise ValueError("review_artworks must contain the four actual approved print samples")
+        for name in kinds:
+            source = (root / actual[name]).resolve(strict=True)
+            target = assets / (name + source.suffix.lower())
+            shutil.copyfile(source, target)
+            inputs.append({"id": name, "path": str(target)})
     ids = [str(scene["number"]) for scene in scene_configs]
     ppi = job.get("ppi", 72)
     psd = out / "candidate.psd"
@@ -229,7 +252,7 @@ def prepare(manifest, out):
               "template": str(isolated / psd.name), "expected_scene_ids": ids,
               "expected_instances_by_scene": {str(s["number"]): len(s["prints"]) for s in scene_configs},
               "profile": {"canvas": list(canvas), "ppi": ppi, "mode": "canvas", "fit": "contain"},
-              "inputs": [{"id": name, "path": str(assets / f"{name}.png")} for name in ("full", "grid", "transparent")]}]}
+              "inputs": inputs}]}
     save(out / "build.json", build)
     save(out / "export.json", export)
     save(out / "review-plan.json", review)
@@ -258,25 +281,89 @@ def pre_review(out, findings):
 
 
 def isolate(out):
+    out = out.resolve()
+    with (out / ".pod-isolate.lock").open("ab+") as lock:
+        lock.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            except OSError as exc:
+                raise TimeoutError("POD_ISOLATION_BUSY: retry the current PSD revision") from exc
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        return isolate_revision(out)
+
+
+def isolate_revision(out):
     source = out / "candidate.psd"
-    target = out / "isolated"
-    target.mkdir(exist_ok=False)
-    shutil.copyfile(source, target / source.name)
+    if source.resolve() != source:
+        raise ValueError("Isolate the candidate saved inside this revision")
     export = load(out / "export.json")
-    export["jobs"][0]["template_sha256"] = digest(source)
+    job = export["jobs"][0]
+    checksum = digest(source)
+    batch_file = next((p / "插件批次状态.json" for p in (out, *out.parents) if (p / "插件批次状态.json").is_file()), None)
+    owner = {"source": str(source.resolve()), "job_id": job["id"], "sha256": checksum}
+    if batch_file:
+        registered = load(batch_file)
+        if Path(registered["batch_dir"]).resolve() != batch_file.parent:
+            raise ValueError("The recorded batch directory does not own this PSD")
+        owner["batch_id"] = registered["batch_id"]
+        owner["request_id"] = registered.get("request_id")
+    names = {p.name: p for p in out.iterdir() if re.fullmatch(r"isolated(?:_v(?:[2-9]|[1-9][0-9]+))?", p.name)}
+    def order(name):
+        return int(name.split("_v")[1]) if "_v" in name else 1
+    for name in sorted(names, key=order):
+        folder = names[name]
+        if not folder.is_dir() or folder.resolve() != folder:
+            continue
+        candidate = folder / source.name
+        marker = out / ("." + name + "-source.json")
+        if (not candidate.is_file() or candidate.resolve() != candidate or set(folder.iterdir()) != {candidate}
+                or not marker.is_file() or marker.resolve() != marker):
+            continue
+        try:
+            prior = load(marker)
+        except (OSError, ValueError):
+            continue
+        if prior == owner and digest(candidate) == checksum:
+            break
+    else:
+        number = max((order(name) for name in names), default=0) + 1
+        while True:
+            name = "isolated" if number == 1 else f"isolated_v{number}"
+            folder = out / name
+            if (out / ("." + name + "-source.json")).exists():
+                number += 1
+                continue
+            try:
+                folder.mkdir()
+                break
+            except FileExistsError:
+                number += 1
+        candidate = folder / source.name
+        shutil.copyfile(source, candidate)
+        if digest(candidate) != checksum:
+            raise ValueError("The candidate changed during isolation; retry the current revision")
+        save(out / ("." + name + "-source.json"), owner)
+    job.update(template=str(candidate), template_sha256=checksum)
     save(out / "export.json", export)
+    return candidate
 
 
 def evidence(out):
     plan = load(out / "review-plan.json")
     report = load(out / "exports/export-report.json")
-    if report["status"] != "complete" or report["completed_images"] != len(plan)*3:
+    export = load(out / "export.json")["jobs"][0]
+    if report["status"] != "complete" or report["completed_images"] != len(plan)*len(export["inputs"]):
         raise ValueError("Photoshop exports are incomplete")
     psd = digest(out / "candidate.psd")
-    if psd != digest(out / "isolated/candidate.psd"):
+    isolated = Path(export["template"]).resolve()
+    if (isolated.parent.parent != out.resolve() or isolated.name != "candidate.psd"
+            or not re.fullmatch(r"isolated(?:_v(?:[2-9]|[1-9][0-9]+))?", isolated.parent.name)
+            or export.get("template_sha256") != psd or psd != digest(isolated)):
         raise ValueError("The rendered PSD differs from the current candidate")
-    assets = sorted(out.glob("evidence/*.png")) + sorted(out.glob("exports/*/*.png"))
-    files = {str(p.relative_to(out)).replace("\\", "/"): digest(p) for p in assets}
     coverage = []
     for scene in plan:
         n = scene["number"]
@@ -314,6 +401,12 @@ def evidence(out):
             coverage.append({"scene": n, "opaque_mask_pixels": int(np.sum(alpha == 255)),
                              "opaque_mask_without_test_color_px": int(np.sum((alpha == 255) & ~solid)),
                              "test_color_outside_mask_px": int(np.sum((alpha == 0) & solid))})
+    assets = [out / name for name in ("build.json", "export.json", "prebuild-review.json", "review-plan.json",
+                                      "exports/export-report.json")]
+    assets += sorted(p for p in (out / "evidence").iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg"})
+    assets += [Path(row["path"]) for row in export["inputs"]]
+    assets += [out / "exports" / row["id"] / f"{s['number']}.png" for row in export["inputs"] for s in plan]
+    files = {p.relative_to(out).as_posix(): digest(p) for p in assets}
     save(out / "evidence-index.json", {"psd_sha256": psd, "files": files, "scenes": plan,
                                       "coverage_diagnostic": coverage})
 

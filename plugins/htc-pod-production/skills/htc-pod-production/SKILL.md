@@ -5,13 +5,15 @@ description: Use when a prepared HTC product folder should go through gallery an
 
 # HTC 套图与上架总调度
 
+随插件运行时，配对与权限、正式表路径、发审和回执以同包[生产入口](../htc-production/SKILL.md)的持久状态为准。
+
 从固定商品目录启动一批生产，复用已经确认的资料、母版、SKU 和文案。新批次读一次资料，阶段成果和待补项记在同一份批次记录。具体目录、阶段条件和工作台参数见[生产目录与交接](references/production-folder.md)。
 
 ## 调用后直接开工
 
-在可识别的商品目录里调用 `$htc-pod-production` 开工，或发来商品目录要求开始处理时，默认执行完整生产。用户明确指定某个阶段时执行该范围，单纯咨询或盘点时按实际请求处理。禁止把「走全流程还是局部」「现在是否开始」「是否另开上架对话」作为启动问卷。配对对话收到带批次和角色的分发时直接执行该角色，加载总调度仅用于读取规则。
+在可识别的商品目录里调用 `$htc-pod-production:htc-pod-production` 开工，或发来商品目录要求开始处理时，默认执行完整生产。用户明确指定某个阶段时执行该范围，单纯咨询或盘点时按实际请求处理。禁止把「走全流程还是局部」「现在是否开始」「是否另开上架对话」作为启动问卷。配对对话收到带批次和角色的分发时直接执行该角色，加载总调度仅用于读取规则。
 
-当前用户已要求这个工作流开工时自动创建或复用上架对话。同一用户的常设要求适用于后续批次，无需逐批申请或等待答复。分发暂不可用时，当前对话立即推进独立工作，并按调度规则续接。唯一等待人工反馈的阶段是新做或改版的首套轮播发审。排队、文件晚到、可恢复错误及技术重试由 Codex 跟进。真正卡住的依赖只影响对应阶段，其他可做成果继续推进。
+先核对当前用户在此宿主实际给出的创建和消息授权。缺权限、授权或开工回执时，按同包生产入口登记并发出醒目提示。分发暂不可用时，当前对话立即推进独立工作，并按调度规则续接。唯一等待人工反馈的阶段是新做或改版的首套轮播发审。排队、文件晚到、可恢复错误及技术重试由 Codex 跟进。真正卡住的依赖只影响对应阶段，其他可做成果继续推进。
 
 ## 批次文件的硬规则
 
@@ -33,7 +35,7 @@ description: Use when a prepared HTC product folder should go through gallery an
 
 ## 跨对话启动和完工清理的硬规则
 
-- 创建或恢复同批上架对话时，在分发消息里明确引用 `$htc-pod-production` 和 `$htc-listing-workflow`。接收方先读取当前版本的两份 Skill，回执写清已加载的 Skill、批次、角色和接下来负责的动作。按[固定交接格式](references/production-coordination.md#固定交接格式)发送及接收以后每次阶段交接。
+- 创建或恢复同批上架对话时，在分发消息里明确引用 `$htc-pod-production:htc-pod-production` 和 `$htc-pod-production:htc-listing-workflow`。接收方先读取当前版本的两份 Skill，回执写清已加载的 Skill、批次、角色和接下来负责的动作。按[固定交接格式](references/production-coordination.md#固定交接格式)发送及接收以后每次阶段交接。
 - 本批范围内的最终交付都已落盘、两个角色已完成且工作台任务已结束时，由调度方按[完工整理与清理](references/production-cleanup.md)自动整理并清除已确认可删的中间文件。完成验收和清理后才汇报交付。
 
 ## 双对话调度的硬规则
@@ -49,7 +51,7 @@ description: Use when a prepared HTC product folder should go through gallery an
 
 ## 轮播图必须使用本机通用 POD
 
-图像对话在写拍摄方案或发起生图前，必须实际打开本机已安装的 `$htc-general-pod-generator` 的 `SKILL.md` 和 `references/gallery-review.md`，并在本批记录保存实际路径。按[新版轮播接入](references/production-folder.md#新版轮播接入)把本批资料传给通用 POD，再按它规划图位、制作视觉样张和检查实际成图。视觉样张由 Codex 自查，不单独发审。只有在用户明确指定其他做图 Skill 时才按指定范围调用。
+图像对话在写拍摄方案或发起生图前，必须实际打开此插件包相邻目录中的 `$htc-pod-production:htc-general-pod-generator` 的 `SKILL.md` 和 `references/gallery-review.md`，并在本批记录保存实际路径。按[新版轮播接入](references/production-folder.md#新版轮播接入)把本批资料传给通用 POD，再按它规划图位、制作视觉样张和检查实际成图。视觉样张由 Codex 自查，不单独发审。只有在用户明确指定其他做图 Skill 时才按指定范围调用。
 
 主图按本商品的拍摄方案、实物和适用渠道要求设计。用户针对某一产品或批次指定的构图、背景和图位要求，写入该批记录及拍摄方案。发审前比对实际首图与本批方案，自行修正偏离的图位。
 

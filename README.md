@@ -2,9 +2,9 @@
 
 ## HTC POD 生产插件
 
-Windows 本机 Codex 可安装 **HTC POD 生产插件 0.1.2**。插件包含双对话调度、轮播发审前自查、PSD 实套验收、套图工作台 MCP 交接和自动续跑。
+Windows 本机 Codex 可安装 **HTC POD 生产插件 0.1.3**。图像和上架两个对话按同一批推进。首套轮播和实套通过后接着生产，正式表统一放在商品目录的 `01_上架表`。
 
-[下载安装包](plugins/downloads/HTC-POD-Production-0.1.2.zip) · [安装和使用说明](plugins/README.md)
+[下载 0.1.3 安装包](https://raw.githubusercontent.com/AmadeusDrift/htc-skill/main/plugins/downloads/HTC-POD-Production-0.1.3.zip) · [安装说明和运营更新提示词](plugins/README.md)
 
 ## 运营使用指南
 

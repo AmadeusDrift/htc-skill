@@ -160,9 +160,19 @@ def main():
             if args.workbook is None:
                 raise ValueError("apply requires --workbook")
             workbook = args.workbook.resolve(strict=True)
+            current = batch / "插件批次状态.json"
+            state = json.loads(current.read_text(encoding="utf-8-sig")) if current.is_file() else {}
+            final = state.get("listing_final", {})
+            published = state.get("batch_id") == args.batch_id and (
+                final.get("path") and Path(final["path"]).resolve() == workbook
+                and workbook.parent == batch.parent.parent / "01_上架表"
+                and state.get("copy", {}).get("sha256") == digest)
+            if published:
+                with workbook.open("rb") as stream:
+                    published = hashlib.file_digest(stream, "sha256").hexdigest() == final.get("sha256")
             if (not workbook.is_file() or workbook.suffix.lower() not in (".xlsx", ".xlsm")
-                    or not workbook.is_relative_to((batch / "上架交付").resolve())):
-                raise ValueError("Expected a delivered workbook under 上架交付")
+                    or not (published or workbook.is_relative_to((batch / "上架交付").resolve()))):
+                raise ValueError("请选择本批上架草稿或已登记的正式表")
             receipt, workbook_hash = record_application(receipts, info, workbook)
             info["workbook_sha256"] = workbook_hash
         if args.action != "publish":
