@@ -1,0 +1,5 @@
+interface:
+  display_name: "POD第一工作流"
+  short_description: "Process POD images into mapped IDs, SKUs, and files"
+  default_prompt: "Use $run-pod-first-workflow to process a POD image batch from an operations configuration workbook and export the mapping workbook plus keyword- and SKU-named image folders."
+

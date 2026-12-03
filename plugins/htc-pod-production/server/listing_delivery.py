@@ -1251,6 +1251,9 @@ def organize_delivery(directory, state):
     def add(category, path, checksum=None, name=None):
         file = Path(path).resolve(strict=True)
         require(file.is_file() and file.is_relative_to(product), f"交付产物越出本商品：{path}")
+        if category == "图片命名":
+            from packaged import check_keyword
+            check_keyword(Path(safe_name(name or file.name)).stem)
         ref = archive_copy(file, checksum or digest(file), folders[category], name)
         files[category][ref["path"]] = ref
 

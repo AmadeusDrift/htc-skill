@@ -1,5 +1,8 @@
 # Listing Skills
 
+第一工作流和 HTC 上架工作流现为 0.1.5，随包提供命名前筛查。[三个同版下载与安装](../plugins/README.md)
+
+
 ## HTC 套图与上架总调度
 
 [htc-pod-production](htc-pod-production/SKILL.md) 从商品目录调度轮播、PSD、套图和上架，包含双对话配对、交接去重和 Photoshop 互斥规则。配套使用 [HTC 通用 POD](htc-general-pod-generator/SKILL.md) 和 [HTC 上架工作流](htc-listing-workflow/SKILL.md)。

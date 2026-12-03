@@ -426,6 +426,11 @@ def apply(directory, state, event, data):
         from listing_delivery import validate_template_mapping
         require(state.get("template"), "请先登记有效上架样板")
         value = validate_mapping(directory, data["mapping"], Path(state["product_dir"]))
+        from packaged import check_keyword
+        mapping = read(Path(value["path"]))
+        for row in (*mapping.get("products", []), *mapping["items"]):
+            if row.get("keyword"):
+                check_keyword(row["keyword"])
         validate_template_mapping(directory, state, mapping_path=value["path"])
         if state.get("legacy_native_mapping") and not state.get("mapping"):
             from legacy_recovery import match_mapping

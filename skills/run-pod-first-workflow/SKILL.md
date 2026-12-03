@@ -20,6 +20,10 @@ Require a source artwork folder or ZIP and a usable SKU format plus the last-use
 - Process all eligible artwork. Test quantity is optional information, never a cap; record any discrepancy with an old filled quantity.
 - Avoid brand, franchise, celebrity, and copyrighted character names; do not change artwork pixels.
 
+## 图片命名
+
+命名关键词写盘前必须运行同包的 scripts/name_artwork.py。将本批已识图的候选写成 JSON 数组，每行含 source（原图绝对路径）和 keyword；执行 python -B scripts/name_artwork.py --input 候选.json --output 02_关键词命名图片 --report 命名自查.json（脚本路径按本 Skill 所在位置解析）。它先检查整批，命中避用词时读取报告，按真实画面重新起名再运行，通过后由脚本生成图片副本。禁止手工复制绕过检查。Jeep（含吉普、大小写及连写变体）绝对禁用。不得靠改写拼写掩盖真实品牌标识。词库中的 visual_notes 单独用于识图核对。最终关键词同步到映射表及标题。
+
 ## Process
 
 1. Read configuration with spreadsheet tooling. Treat the last-used SKU value as used; start at `last + 1`. Never infer counters from source filenames. If last-used SKU is missing, request it; do not guess.
