@@ -110,8 +110,7 @@ python -X utf8 <skill-creator目录>/scripts/quick_validate.py <本仓库>
 
 ## HTC 上架工作流
 
-新增独立技能：[htc上架工作流](skills/htc-listing-workflow/SKILL.md)（`$htc-listing-workflow`）。从一张合并中文表单开始，支持图片对照表、关键词/SKU命名图片、普通单品与父子体、htcerp词库文案扫描修订、可选上架填表及下拉值精确校验。默认不用运营配置表、不生成 ZIP；缺资料时保留已填内容，只标注待补或需确认项。
-
-[复制中文输入模板](docs/HTC上架工作流_中文输入模板.txt)。父子体字段已合并进同一张表，没有就留空。安装请选择完整子目录 `skills/htc-listing-workflow`，与原有技能独立，不覆盖第一工作流。
+- [现版 HTC 上架工作流](skills/htc-listing-workflow/SKILL.md)（`$htc-listing-workflow`）支持从商品目录、上架样板或中文表单按阶段开工，也可接收总调度交接。
+- [旧版 HTC 上架工作流](skills/htc-listing-workflow-legacy/SKILL.md)（`$htc-listing-workflow-legacy`）先确认一张[合并中文输入表单](skills/htc-listing-workflow-legacy/references/structured-input.md)，再独立处理图片命名、SKU、图片对照表和可选上架填表。使用旧版时，安装完整的 `skills/htc-listing-workflow-legacy` 子目录，再点名调用。
 
 本次验证：47 项离线回归测试通过，并检查文件完整性与词库哈希。测试不代表 Amazon 平台审核通过。扫描器依赖标准库，上架表只读检查额外使用 openpyxl；业务工作簿由 spreadsheets 技能与 artifact-tool 处理。
